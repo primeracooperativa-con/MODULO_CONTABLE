@@ -1,0 +1,16 @@
+# No subir comprobantes reales ni exportaciones de datos
+.env
+.env.*
+*.pem
+*.key
+*.p12
+comprobantes_reales/
+facturas_reales/
+tickets_reales/
+remitos_reales/
+privado/
+exportaciones_reales/
+*.sqlite
+*.db
+__pycache__/
+.DS_Store
