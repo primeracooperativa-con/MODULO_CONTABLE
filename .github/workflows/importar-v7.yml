@@ -1,0 +1,58 @@
+name: Importar paquete V7
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'MODULO_CONTABLE_V7_GITHUB_PRUEBAS.zip'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  importar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener repositorio
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Validar paquete y extraer
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+          archive=Path("MODULO_CONTABLE_V7_GITHUB_PRUEBAS.zip")
+          if not archive.is_file():
+              raise SystemExit("Falta el archivo ZIP. Cargalo en la raiz del repositorio.")
+          with zipfile.ZipFile(archive) as z:
+              entries=z.infolist()
+              target=Path.cwd().resolve()
+              for entry in entries:
+                  n=entry.filename.replace("\\","/")
+                  p=Path(n)
+                  if not n.startswith("MODULO_CONTABLE/") or p.is_absolute() or ".." in p.parts:
+                      raise SystemExit(f"Entrada no permitida: {n}")
+                  relative=Path(*p.parts[1:])
+                  if not relative.parts or entry.is_dir():
+                      continue
+                  if entry.file_size>2000000:
+                      raise SystemExit(f"Archivo inesperadamente grande: {n}")
+                  output=(target/relative).resolve()
+                  if not output.is_relative_to(target):
+                      raise SystemExit(f"Ruta insegura: {n}")
+                  output.parent.mkdir(parents=True,exist_ok=True)
+                  output.write_bytes(z.read(entry))
+          required=["VERSION_ACTUAL/index.html","VERSION_ACTUAL/lector.html","VERSION_ACTUAL/lector.js","VERSION_ACTUAL/interpretar.mjs","docs/index.html","docs/lector.js","docs/interpretar.mjs","HISTORIAL DE VERSIONES/Demo_V5.html","COMPROBANTES_FICTICIOS/RESULTADOS_ESPERADOS.csv"]
+          missing=[p for p in required if not Path(p).is_file()]
+          if missing:
+              raise SystemExit(f"Archivos faltantes: {missing}")
+          archive.unlink()
+          print("V7 importada; versiones anteriores preservadas.")
+          PY
+      - name: Crear commit de importacion
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || (git commit -m "Importar V7 y conservar historial de versiones" && git push)
