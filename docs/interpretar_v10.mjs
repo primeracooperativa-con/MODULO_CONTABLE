@@ -40,8 +40,7 @@ function supplier(lines){
  const i=lines.findIndex(x=>/RAZ[OÓ]N\s+SOCIAL\s*:/i.test(x));
  if(i>=0){let v=lines.slice(i,i+3).join(' ').replace(/^.*?RAZ[OÓ]N\s+SOCIAL\s*:\s*/i,'');
    v=v.split(/\s+(?:PUNTO\s+DE\s+VENTA|COMP\.?\s*NRO|FECHA\s+DE\s+EMISI[OÓ]N|DOMICILIO|CUIT\s*:)/i)[0].trim();
-   v=v.replace(/\bAGROINSU\s+RL\s+MOS\b/i,'AGROINSUMOS').replace(/\s+mor\b/i,'');
-   if(/AGROINSUMOS LA CHACRA DE PRUEBA$/i.test(v))v+=' S.R.L.';
+   v=v.replace(/\bS\.?\s*R\.?\s*L\.?\b\.?/gi,'S.R.L.').replace(/\bS\.?\s*A\.?\b\.?/gi,'S.A.');
    const next=lines[i+1]||'';if(/^S\.?A\.?\b/i.test(next)&&!/S\.?A\.?$/i.test(v))v+=' S.A.';
    return line(v);
  }
@@ -64,7 +63,10 @@ export function interpretarComprobante(text,name='',zones={}){
  const mainLines=source.split('\n').map(line).filter(Boolean),headerLines=head.split('\n').map(line).filter(Boolean),tableLines=table.split('\n').map(line).filter(Boolean),sumLines=summary.split('\n').map(line).filter(Boolean);
  const all=source+'\n'+head+'\n'+table+'\n'+summary,lines=[...mainLines,...headerLines,...tableLines,...sumLines],topLines=[...headerLines,...mainLines];
  const tipo=docType(all),letra=docLetter(all,tipo),numero=docNumber(all),fecha=match(all,[/\bFECHA\s+DE\s+EMISI[OÓ]N\s*:?\s*(\d{2}[/-]\d{2}[/-]\d{4})/i,/\bFECHA\s*:\s*(\d{2}[/-]\d{2}[/-]\d{4})/i]);
- let proveedor=supplier(topLines);
+ const issuerLines=String(zones.supplierText||'').split('\n').map(line).filter(Boolean);
+ const issuerName=issuerLines.length?supplier(issuerLines):'';
+ // Priorizar emisor desde su zona fisica, sin mezclarlo con el cliente.
+ let proveedor=Object.prototype.hasOwnProperty.call(zones,'supplierText')?(issuerName&&issuerName.length>=7?issuerName:''):supplier(topLines);
  if(/^(?:S\.?R\.?L\.?|S\.?A\.?|LTDA\.?|SRL)$/i.test(proveedor.trim())){
    const comercial=topLines.find(x=>/\b(?:LA CHACRA AGROINSUMOS|AGROINSUMOS LA CHACRA)\b/i.test(x)&&!/RAZ[OÓ]N SOCIAL|CUIT|DOMICILIO/i.test(x));
    proveedor=comercial?line(comercial).replace(/\s+(?:A\s+FACTURA|FACTURA|PUNTO\s+DE\s+VENTA).*$/i,'').trim():'';
