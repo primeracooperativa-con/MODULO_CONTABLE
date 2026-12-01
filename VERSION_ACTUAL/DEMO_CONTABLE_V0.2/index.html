@@ -128,7 +128,7 @@ function renderPurchaseDetail(){
  const tabs=["Resumen","Documentación","Artículos","Recepciones","Imputaciones","Historial"];let body="";
  if(detailTab==="Resumen")body='<div class="kv"><div><label>Proveedor</label><strong>'+esc(x.supplier)+'</strong></div><div><label>Fecha de operación</label><strong>'+date(x.date)+'</strong></div><div><label>Origen</label><strong>'+esc(x.origin||"No informado")+'</strong></div><div><label>Sectores</label><strong>'+(x.sectors||[]).map(esc).join(" / ")+'</strong></div><div><label>Documentos</label><strong>'+docs.length+'</strong></div><div><label>Recepciones</label><strong>'+x.receipts.length+'</strong></div></div><div class="notice info">La recepción la informa el sector y la revisa Contabilidad. Los registros de esta demo no mueven stock ni generan pagos.</div>';
  if(detailTab==="Documentación")body=table(["Tipo","Número","Fecha","Importe","Estado","Acción"],docs.map(d=>'<tr><td>'+esc(d.type)+'</td><td>'+esc(d.number)+'</td><td>'+date(d.date)+'</td><td>'+money(d.total)+'</td><td>'+tag(d.status)+'</td><td><button class="link-btn" data-action="doc-view" data-doc="'+d.id+'">Ver</button></td></tr>').join(""))+'<div class="actions">'+btn("＋ Registrar comprobante","new-doc","primary")+' '+btn("Buscar sugerencias","suggest-link")+'</div>';
- if(detailTab==="Artículos")body=table(["Artículo","Cantidad documentada","Recibida acumulada","Unidad","Pendiente","Sector"],(x.items||[]).map(a=>'<tr><td>'+esc(a.name)+'</td><td>'+Number(a.ordered||0)+'</td><td>'+Number(a.received||0)+'</td><td>'+esc(a.unit)+'</td><td>'+Math.max(0,Number(a.ordered||0)-Number(a.received||0))+'</td><td>'+esc((a.allocations||[{sector:a.sector||"Por asignar",quantity:a.ordered}]).map(z=>z.sector+": "+z.quantity).join(" / "))+'</td></tr>').join(""))+'<p class="hint">Las cantidades recibidas se acumulan desde las recepciones informadas y revisadas.</p>';
+ if(detailTab==="Artículos")body=table(["Artículo","Cantidad documentada","Recibida acumulada","Unidad","Pendiente","Sector"],(x.items||[]).map(a=>'<tr><td>'+esc(a.name)+'</td><td>'+Number(a.ordered||0)+'</td><td>'+Number(a.received||0)+'</td><td>'+esc(a.unit)+'</td><td>'+Math.max(0,Number(a.ordered||0)-Number(a.received||0))+'</td><td>'+esc((a.allocations||[{sector:a.sector||"Por asignar",quantity:a.ordered}]).map(z=>z.sector+": "+z.quantity).join(" / "))+'</td></tr>').join(""))+'<p class="hint">Las cantidades recibidas se acumulan desde las recepciones informadas y revisadas.</p>'+btn("＋ Agregar artículo documentado","add-purchase-item","primary");
  if(detailTab==="Recepciones"){
   const receiptRows=x.receipts.map(r=>'<tr><td>'+date(r.date)+'</td><td>'+esc((x.items[r.itemIndex]||{}).name||"Artículo eliminado")+'</td><td>'+r.quantity+' '+esc((x.items[r.itemIndex]||{}).unit||"")+'</td><td>'+tag(r.condition)+'</td><td>'+esc(r.reportedBy)+'</td><td>'+tag(r.status)+'</td><td>'+esc(r.notes||"")+'</td><td>'+(r.status==="Informada"?'<button class="link-btn" data-action="review-receipt" data-id="'+r.id+'" data-decision="approve">Confirmar</button> <button class="link-btn" data-action="review-receipt" data-id="'+r.id+'" data-decision="return">Devolver</button>':'—')+'</td></tr>').join("");
   body='<div class="notice warn">El registro de recepción es informativo hasta que Contabilidad lo revise. Faltantes, sobrantes y daños quedan trazados; no se corrigen ni descartan automáticamente.</div>'+btn("＋ Informar nueva entrega","new-receipt","primary")+' '+table(["Fecha","Artículo","Cantidad","Condición","Informó","Estado","Observaciones","Revisión"],receiptRows);
@@ -250,6 +250,11 @@ function newPurchase(sourceDocId){
  const body='<div class="notice info">Podés iniciar la operación antes de recibir documentación o crearla al ingresar una factura/remito. Cada renglón se escribe como Descripción|Cantidad|Unidad|Distribución. Ejemplo: Filtro aceite|2|unidad|Taller=1,Frigorífico=1. No se generan movimientos de stock.</div>'+selectField("Origen de la operación","origin",["Previo a la documentación","Creada desde comprobante"])+field("Proveedor","supplier","Razón social",source?.supplier||"")+field("Fecha de operación","date","","2026-12-01","date")+field("Descripción / referencia","description","Motivo o referencia",source?"Derivada de "+source.id:"")+field("Sectores involucrados (separados por coma)","sectors","Empaque, Frigorífico, Administración","")+field("Comprobante inicial (opcional)","sourceDoc","ID comprobante",source?.id||"")+ '<div class="field"><label>Artículos / cantidades documentadas</label><textarea name="items" rows="4" placeholder="Filtro aceite|2|unidad|Taller&#10;Detergente|10|litro|Empaque"></textarea><span class="hint">Una línea por artículo. Si todavía no hay detalle, dejalo vacío y completalo al recibir la documentación.</span></div>';
  modal("Nueva operación de compra",body,"Crear operación","save-purchase");
  if(source){const origin=document.querySelector('[name="origin"]');if(origin)origin.value="Creada desde comprobante"}
+}
+function newPurchaseItem(operationId){
+ const op=data.purchases.find(x=>x.id===operationId);if(!op)return;
+ modal("Agregar renglón documentado",'<div class="notice info">Agregá artículos que surjan de la factura, remito u otro respaldo. La distribución sectorial debe sumar la cantidad documentada.</div>'+field("Descripción del artículo","name","Descripción")+field("Cantidad documentada","quantity","0","","number")+field("Unidad","unit","unidad")+field("Distribución sectorial","allocations","Empaque=2,Frigorífico=1") ,"Agregar artículo","save-purchase-item");
+ const form=document.getElementById("modal-form");if(form){const hidden=document.createElement("input");hidden.type="hidden";hidden.name="operationId";hidden.value=operationId;form.appendChild(hidden)}
 }
 function newReceipt(operationId){
  const p=data.purchases.find(x=>x.id===operationId);if(!p)return;
@@ -398,6 +403,16 @@ function handleSubmit(form){
   data.purchases.unshift(op);
   if(sourceDoc){op.docs.push(sourceDoc.id);sourceDoc.operation=id;sourceDoc.status="Vinculado";op.history.unshift({date:new Date().toISOString(),action:"Comprobante inicial vinculado",detail:sourceDoc.id})}
   save();closeModal();render();toast("Operación "+id+" creada.");return;
+ }
+ if(action==="save-purchase-item"){
+  const op=data.purchases.find(x=>x.id===v.operationId),name=String(v.name||"").trim(),quantity=Number(v.quantity),unit=String(v.unit||"").trim();
+  if(!op||!name||!Number.isFinite(quantity)||quantity<=0||!unit){toast("Completá descripción, cantidad positiva y unidad.");return}
+  const allocations=String(v.allocations||"").split(",").map(x=>{const pair=x.trim().split("=");return {sector:(pair[0]||"").trim(),quantity:Number((pair[1]||"").trim())}});
+  if(allocations.some(x=>!x.sector||!Number.isFinite(x.quantity)||x.quantity<=0)||Math.abs(allocations.reduce((sum,x)=>sum+x.quantity,0)-quantity)>.0001){toast("La distribución sectorial debe sumar la cantidad documentada.");return}
+  op.items=Array.isArray(op.items)?op.items:[];
+  op.items.push({name,ordered:quantity,received:0,unit,sector:allocations.length===1?allocations[0].sector:"Varios sectores",allocations});
+  op.history.unshift({date:new Date().toISOString(),action:"Artículo documentado agregado",detail:name+" · "+quantity+" "+unit});
+  save();closeModal();renderPurchaseDetail();toast("Renglón agregado a la operación.");return;
  }
  if(action==="save-receipt"){
   const op=data.purchases.find(x=>x.id===v.operationId);if(!op){toast("No se encontró la operación.");return}
@@ -565,6 +580,7 @@ document.addEventListener("click",function(e){
   article.status="Pendiente de homologación";articleHistory(article,"Solicitud de homologación","Solicitada por Contabilidad en la demo.");
   save();closeModal();render();toast("Solicitud de homologación de artículo registrada.");
  }
+ if(act==="add-purchase-item")newPurchaseItem(detailId);
  if(act==="new-receipt")newReceipt(detailId);
  if(act==="create-operation-from-doc"){const d=data.docs.find(x=>x.id===a.dataset.doc);if(d)newPurchase(d.id)}
  if(act==="review-receipt"){
