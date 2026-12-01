@@ -343,6 +343,20 @@ function handleSubmit(form){
   if(sourceDoc){op.docs.push(sourceDoc.id);sourceDoc.operation=id;sourceDoc.status="Vinculado";op.history.unshift({date:new Date().toISOString(),action:"Comprobante inicial vinculado",detail:sourceDoc.id})}
   save();closeModal();render();toast("Operación "+id+" creada.");return;
  }
+ if(action==="save-receipt"){
+  const op=data.purchases.find(x=>x.id===v.operationId);if(!op){toast("No se encontró la operación.");return}
+  const itemIndex=Number(v.itemIndex),item=op.items?.[itemIndex],quantity=Number(v.quantity);
+  if(!item||!Number.isFinite(quantity)||quantity<=0||!v.date||!String(v.reportedBy||"").trim()){toast("Completá artículo, cantidad positiva, fecha y responsable.");return}
+  const ordered=Number(item.ordered||0),received=Number(item.received||0),condition=v.condition||"Conforme";
+  if(received+quantity>ordered&&!["Sobrante","Mixto / requiere observación"].includes(condition)){toast("La cantidad supera lo documentado. Elegí Sobrante o Mixto y explicá la diferencia.");return}
+  if(["Faltante","Sobrante","Dañado","Mixto / requiere observación"].includes(condition)&&!String(v.notes||"").trim()){toast("Describí la diferencia y la acción inmediata.");return}
+  op.receipts=Array.isArray(op.receipts)?op.receipts:[];
+  const next=Math.max(0,...op.receipts.map(x=>Number(String(x.id||"").replace(/\D/g,""))||0))+1;
+  const receipt={id:"RC-"+String(next).padStart(4,"0"),itemIndex,quantity,condition,date:v.date,reportedBy:String(v.reportedBy).trim(),notes:String(v.notes||"").trim(),status:"Informada",reviewedBy:"",reviewDate:""};
+  op.receipts.push(receipt);op.receipt="Recepción informada";
+  op.history=Array.isArray(op.history)?op.history:[];op.history.unshift({date:new Date().toISOString(),action:"Recepción informada",detail:receipt.id+" · "+item.name+" · "+quantity+" "+item.unit});
+  save();closeModal();render();toast("Recepción informada. Pendiente de revisión de Contabilidad.");return;
+ }
  if(action==="save-article"||action==="update-article"){
   const code=String(v.code||"").trim(),name=String(v.name||"").trim(),unit=String(v.unit||"").trim();
   if(!code||!name||!unit){toast("Código, descripción y unidad base son obligatorios.");return}
@@ -494,6 +508,25 @@ document.addEventListener("click",function(e){
   if(!["Provisional","Genérico provisional","Identificado","Rechazado"].includes(article.status)){toast("El artículo no puede solicitar homologación desde su estado actual.");return}
   article.status="Pendiente de homologación";articleHistory(article,"Solicitud de homologación","Solicitada por Contabilidad en la demo.");
   save();closeModal();render();toast("Solicitud de homologación de artículo registrada.");
+ }
+ if(act==="new-receipt")newReceipt(detailId);
+ if(act==="create-operation-from-doc"){const d=data.docs.find(x=>x.id===a.dataset.doc);if(d)newPurchase(d.id)}
+ if(act==="review-receipt"){
+  const op=data.purchases.find(x=>x.id===detailId),receipt=op?.receipts?.find(x=>x.id===a.dataset.id);
+  if(!receipt||receipt.status!=="Informada"){toast("La recepción ya fue revisada o no existe.");return}
+  const item=op.items[receipt.itemIndex];if(!item){toast("No se encontró el renglón.");return}
+  if(a.dataset.decision==="approve"){
+   item.received=Number(item.received||0)+receipt.quantity;receipt.status="Confirmada";receipt.reviewedBy="Contabilidad Demo";receipt.reviewDate=new Date().toISOString();
+   const outstanding=op.items.some(x=>Number(x.received||0)<Number(x.ordered||0));
+   const differences=op.receipts.some(x=>["Faltante","Sobrante","Dañado","Mixto / requiere observación"].includes(x.condition));
+   op.receipt=outstanding?"Parcial":differences?"Con diferencias":"Completa";
+   op.status=differences?"Con diferencias":outstanding?"Parcialmente recibida":"Recepción completa";
+   op.history.unshift({date:new Date().toISOString(),action:"Recepción confirmada por Contabilidad",detail:receipt.id});
+  }else{
+   receipt.status="Devuelta al sector";receipt.reviewedBy="Contabilidad Demo";receipt.reviewDate=new Date().toISOString();
+   op.history.unshift({date:new Date().toISOString(),action:"Recepción devuelta al sector",detail:receipt.id+" · "+(receipt.notes||"Requiere corrección")});
+  }
+  save();renderPurchaseDetail();toast(a.dataset.decision==="approve"?"Recepción confirmada.":"Recepción devuelta al sector.");return;
  }
  if(act==="back-purchases"){detailId=null;renderPurchases()}
  if(act==="close-modal")closeModal();
