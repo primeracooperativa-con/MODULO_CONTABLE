@@ -1,0 +1,27 @@
+name: Pruebas de revalidacion del lector
+on:
+  push:
+    branches:
+      - fix/revalidacion-lectura-comprobantes-20261201
+    paths:
+      - 'VERSION_ACTUAL/DEMO_CONTABLE_V0.2/index.html'
+      - 'DOCUMENTACION_TECNICA/pruebas/revalidacion_lectura.test.mjs'
+      - '.github/workflows/revalidacion-lectura.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'VERSION_ACTUAL/DEMO_CONTABLE_V0.2/index.html'
+      - 'DOCUMENTACION_TECNICA/pruebas/revalidacion_lectura.test.mjs'
+      - '.github/workflows/revalidacion-lectura.yml'
+permissions:
+  contents: read
+jobs:
+  revalidation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Probar reglas de revalidacion
+        run: node --test DOCUMENTACION_TECNICA/pruebas/revalidacion_lectura.test.mjs
