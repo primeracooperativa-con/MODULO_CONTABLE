@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 
-const source = await fs.readFile(new URL('../VERSION_ACTUAL/DEMO_CONTABLE_V0.2/index.html', import.meta.url), 'utf8');
+const source = await fs.readFile(new URL('../../VERSION_ACTUAL/DEMO_CONTABLE_V0.2/index.html', import.meta.url), 'utf8');
 const start = source.indexOf('   const oldTotal=duplicate.total');
 const end = source.indexOf('   const keepStatus=', start);
 assert.ok(start >= 0 && end > start, 'Debe existir el bloque de revalidacion de duplicados');
