@@ -22,18 +22,18 @@ test('alta provisional exige razon social y CUIT valido cuando se informa',()=>{
  assert.match(save,/status:"Provisional"/);
 });
 test('alta evita duplicar CUIT y genera ID incremental estable',()=>{
- assert.match(save,/data\.suppliers\.some\(x=>normalizarCUIT\(x\.tax\)===tax\)/);
+ assert.match(save,/data\.suppliers\.some\(x=>x\.id!==editingSupplierId&&normalizarCUIT\(x\.tax\)===tax\)/);
  assert.match(save,/Math\.max\(0,\.\.\.data\.suppliers\.map/);
  assert.match(save,/supplierHistory\(supplier,"Alta provisional"/);
 });
 test('ficha ofrece solicitud solo para provisional con CUIT valido',()=>{
- assert.match(detail,/s\.status==="Provisional"&&validarCUIT\(s\.tax\)/);
+ assert.match(detail,/\(s\.status==="Provisional"\|\|s\.status==="Rechazado"\)&&validarCUIT\(s\.tax\)/);
  assert.match(detail,/esc\(s\.status\)/);
  assert.match(detail,/Historial/);
  assert.match(detail,/No crea ni modifica registros del Maestro Central/);
 });
 test('solicitud exige proveedor provisional y CUIT valido, conserva registro local',()=>{
- assert.match(action,/supplier\.status!=="Provisional"/);
+ assert.match(action,/!\["Provisional","Rechazado"\]\.includes\(supplier\.status\)/);
  assert.match(action,/validarCUIT\(supplier\.tax\)/);
  assert.match(action,/supplier\.status="Pendiente de homologación"/);
  assert.match(action,/supplierHistory\(supplier,"Solicitud de homologación"/);
