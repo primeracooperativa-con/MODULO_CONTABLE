@@ -11,8 +11,8 @@ const action=between(' if(act==="request-supplier-review"){','\n if(act==="back-
 const evaluate=new Function(validation+'; return {normalizarCUIT,validarCUIT};')();
 
 test('normaliza CUIT y valida digito verificador',()=>{
- assert.equal(evaluate.normalizarCUIT('30-71185877-9'),'30711858779');
- assert.equal(evaluate.validarCUIT('30-71185877-9'),true);
+ assert.equal(evaluate.normalizarCUIT('30-71185877-2'),'30711858772');
+ assert.equal(evaluate.validarCUIT('30-71185877-2'),true);
  assert.equal(evaluate.validarCUIT('30-71185877-0'),false);
  assert.equal(evaluate.validarCUIT('123'),false);
 });
@@ -28,7 +28,7 @@ test('alta evita duplicar CUIT y genera ID incremental estable',()=>{
 });
 test('ficha ofrece solicitud solo para provisional con CUIT valido',()=>{
  assert.match(detail,/s\.status==="Provisional"&&validarCUIT\(s\.tax\)/);
- assert.match(detail,/Pendiente de homologación/);
+ assert.match(detail,/esc\(s\.status\)/);
  assert.match(detail,/Historial/);
  assert.match(detail,/No se modifica ni se crea un proveedor en el Maestro Central/);
 });
