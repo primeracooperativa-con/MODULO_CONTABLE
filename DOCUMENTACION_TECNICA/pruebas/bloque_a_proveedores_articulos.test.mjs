@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import vm from 'node:vm';
 
 const html=await fs.readFile(new URL('../../VERSION_ACTUAL/DEMO_CONTABLE_V0.2/index.html',import.meta.url),'utf8');
 const between=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);assert.ok(i>=0&&j>i,'No se encuentra '+a);return html.slice(i,j)};
@@ -80,4 +81,10 @@ test('las altas y homologaciones siguen siendo locales, sin conexión productiva
  assert.match(supplierDetail,/no se suben a un servidor|No crea ni modifica registros del Maestro Central/);
  assert.match(articleDetail,/no actualizan el Maestro Central/);
  assert.doesNotMatch(supplierForm,/fetch\(/);
+});
+
+test('el JavaScript completo de la demo conserva sintaxis valida',()=>{
+ const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(x=>x[1]).filter(x=>x.trim());
+ assert.ok(scripts.length>0);
+ for(const source of scripts)new vm.Script(source);
 });
