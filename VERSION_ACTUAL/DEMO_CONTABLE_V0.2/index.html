@@ -87,7 +87,7 @@ const seed={
  receptionRules:sectors.map(s=>({sector:s,rule:"Pendiente de definir con el responsable del sector"}))
 };
 let data=load();
-let page="inicio",detailId=null,detailTab="Resumen",editingImputationId=null;
+let page="inicio",detailId=null,detailTab="Resumen",editingImputationId=null,editingSupplierId=null,editingArticleId=null;
 function clone(x){return JSON.parse(JSON.stringify(x))}
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"null");return x&&x.version===1?x.data:clone(seed)}catch(e){return clone(seed)}}
 function save(){localStorage.setItem(KEY,JSON.stringify({version:1,data:data}))}
@@ -259,6 +259,7 @@ function newPurchase(){
 }
 function newArticle(editId){
  const existing=editId?data.articles.find(x=>x.id===editId):null;
+ editingArticleId=existing?existing.id:null;
  if(editId&&!existing){toast("No se encontró el artículo.");return}
  const sectorsValue=(existing?.sectors||[]).join(", ");
  const presentationValue=(existing?.presentations||[]).map(x=>x.name+"="+x.factor+" "+(existing.unit||"unidad")).join(", ");
@@ -290,6 +291,7 @@ function articleDetail(id){
 
 function newSupplier(editId){
  const existing=editId?data.suppliers.find(x=>x.id===editId):null;
+ editingSupplierId=existing?existing.id:null;
  if(editId&&!existing){toast("No se encontró el proveedor.");return}
  const docs=existing?.documents||[];
  const docValue=type=>docs.find(x=>x.type===type)||{};
@@ -365,20 +367,54 @@ function handleSubmit(form){
   data.purchases.unshift({id:id,supplier:v.supplier,date:v.date,sectors:[v.sector],docs:[],status:"Esperando documentación",receipt:"Pendiente",imputation:"Pendiente",description:v.description,items:[],history:[date(v.date)+" · Operación documental creada en demo"]});
   save();closeModal();render();toast("Operación creada en la demo.");return;
  }
- if(action==="save-article"){
-  data.articles.push({id:"AR-"+String(data.articles.length+1).padStart(3,"0"),code:v.code,name:v.name,unit:v.unit,sectors:[v.sector],status:v.status,type:"Artículo",trace:"Pendiente",price:null});
-  save();closeModal();render();toast("Artículo propuesto en la demo.");return;
+ if(action==="save-article"||action==="update-article"){
+  const code=String(v.code||"").trim(),name=String(v.name||"").trim(),unit=String(v.unit||"").trim();
+  if(!code||!name||!unit){toast("Código, descripción y unidad base son obligatorios.");return}
+  const duplicate=data.articles.find(x=>x.code.toLowerCase()===code.toLowerCase()&&x.id!==editingArticleId);
+  if(duplicate){toast("Ya existe un artículo con ese código.");return}
+  let presentations;try{presentations=parsePresentations(v.presentations,unit)}catch(error){toast(error.message);return}
+  const supplierCodes=String(v.supplierCodes||"").split(",").map(x=>x.trim()).filter(Boolean).map(item=>{
+   const parts=item.split("|");if(parts.length!==2||!parts[0].trim()||!parts[1].trim())throw new Error("Cada código de proveedor debe tener formato Proveedor|Código.");
+   return {supplier:parts[0].trim(),code:parts[1].trim()};
+  });
+  const sectors=String(v.sectors||"").split(",").map(x=>x.trim()).filter(Boolean);
+  if(!sectors.length){toast("Indicá al menos un sector usuario.");return}
+  if(action==="update-article"){
+   const existing=data.articles.find(x=>x.id===editingArticleId);if(!existing){toast("El artículo ya no existe.");return}
+   const changed=existing.status==="Homologado en demo"&&(existing.code!==code||existing.name!==name||existing.unit!==unit||JSON.stringify(existing.presentations||[])!==JSON.stringify(presentations)||JSON.stringify(existing.supplierCodes||[])!==JSON.stringify(supplierCodes));
+   const previous={code:existing.code,name:existing.name,unit:existing.unit,presentations:existing.presentations||[],supplierCodes:existing.supplierCodes||[],sectors:existing.sectors||[]};
+   Object.assign(existing,{code,name,unit,sectors,presentations,supplierCodes});
+   if(changed){existing.previousApproved=previous;existing.status="Modificación pendiente de revisión"}
+   articleHistory(existing,"Datos modificados",changed?"Se modificaron datos de un artículo homologado; requiere nueva revisión.":"Edición de ficha en demo.");
+   save();closeModal();editingArticleId=null;render();toast(changed?"Cambios guardados y enviados a revisión.":"Artículo actualizado.");return;
+  }
+  const next=Math.max(0,...data.articles.map(x=>Number(String(x.id||"").replace(/\D/g,""))||0))+1;
+  const article={id:"AR-"+String(next).padStart(3,"0"),code,name,unit,sectors,presentations,supplierCodes,status:"Provisional",type:"Artículo",trace:"Pendiente",price:null,history:[]};
+  articleHistory(article,"Alta provisional","Artículo creado por Contabilidad en la demo.");
+  data.articles.push(article);save();closeModal();render();toast("Artículo provisional creado.");return;
  }
- if(action==="save-supplier"){
+
+ if(action==="save-supplier"||action==="update-supplier"){
   const name=String(v.name||"").trim(),tax=normalizarCUIT(v.tax);
   if(!name){toast("Ingresá la razón social.");return}
   if(v.tax&&!validarCUIT(tax)){toast("El CUIT ingresado no supera la validación de dígito verificador.");return}
-  if(tax&&data.suppliers.some(x=>normalizarCUIT(x.tax)===tax)){toast("Ya existe un proveedor con ese CUIT. Revisá su ficha antes de crear otro.");return}
+  if(tax&&data.suppliers.some(x=>x.id!==editingSupplierId&&normalizarCUIT(x.tax)===tax)){toast("Ya existe un proveedor con ese CUIT.");return}
+  const documents=["cuit","iibb","bank"].map(type=>{const ref=String(v[type+"Ref"]||"").trim();return {type,reference:ref,status:ref?"Informado":"Pendiente"}}).filter(x=>x.reference);
+  if(action==="update-supplier"){
+   const existing=data.suppliers.find(x=>x.id===editingSupplierId);if(!existing){toast("El proveedor ya no existe.");return}
+   const previous={name:existing.name,trade:existing.trade,tax:existing.tax,city:existing.city,taxcondition:existing.taxcondition,email:existing.email,documents:existing.documents||[]};
+   const changedCritical=existing.status==="Homologado en demo"&&(existing.name!==name||normalizarCUIT(existing.tax)!==tax);
+   Object.assign(existing,{name,trade:String(v.trade||"").trim(),tax,city:String(v.city||"").trim(),taxcondition:String(v.taxcondition||"").trim(),email:String(v.email||"").trim(),documents});
+   if(changedCritical){existing.previousApproved=previous;existing.status="Modificación pendiente de revisión"}
+   supplierHistory(existing,"Datos modificados",changedCritical?"Se modificaron datos identificatorios; requiere nueva revisión de Contabilidad.":"Ficha actualizada en demo.");
+   save();closeModal();editingSupplierId=null;render();toast(changedCritical?"Cambios guardados y enviados a revisión.":"Proveedor actualizado.");return;
+  }
   const next=Math.max(0,...data.suppliers.map(x=>Number(String(x.id||"").replace(/\D/g,""))||0))+1;
-  const supplier={id:"PR-"+String(next).padStart(3,"0"),name,trade:String(v.trade||"").trim(),tax,city:String(v.city||"").trim(),status:"Provisional",docs:0,taxcondition:String(v.taxcondition||"").trim(),email:String(v.email||"").trim(),history:[]};
-  supplierHistory(supplier,"Alta provisional","Proveedor creado en la demo contable.");
+  const supplier={id:"PR-"+String(next).padStart(3,"0"),name,trade:String(v.trade||"").trim(),tax,city:String(v.city||"").trim(),status:"Provisional",docs:documents.length,taxcondition:String(v.taxcondition||"").trim(),email:String(v.email||"").trim(),documents,history:[]};
+  supplierHistory(supplier,"Alta provisional","Proveedor creado por Contabilidad en la demo.");
   data.suppliers.push(supplier);save();closeModal();render();toast("Proveedor provisional creado.");return;
  }
+
  if(action==="save-service"){
   data.services.push({id:"SG-"+String(data.services.length+1).padStart(3,"0"),name:v.name,provider:v.provider,date:v.date,amount:Number(v.amount||0),sector:v.sector,status:v.status});
   save();closeModal();render();toast("Servicio/gasto agregado en la demo.");return;
