@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 const html=await fs.readFile(new URL('../../VERSION_ACTUAL/DEMO_CONTABLE_V0.2/index.html',import.meta.url),'utf8');
 const between=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);assert.ok(i>=0&&j>i,'No se encuentra '+a);return html.slice(i,j)};
 const validation=between('function normalizarCUIT(valor){','function supplierHistory(');
-const save=between(' if(action==="save-supplier"){','\n if(action==="save-service")');
+const save=between(' if(action==="save-supplier"||action==="update-supplier"){','\n if(action==="save-service")');
 const detail=between('function supplierDetail(id){','function suggestions(docId){');
 const action=between(' if(act==="request-supplier-review"){','\n if(act==="back-purchases")');
 const evaluate=new Function(validation+'; return {normalizarCUIT,validarCUIT};')();
@@ -30,7 +30,7 @@ test('ficha ofrece solicitud solo para provisional con CUIT valido',()=>{
  assert.match(detail,/s\.status==="Provisional"&&validarCUIT\(s\.tax\)/);
  assert.match(detail,/esc\(s\.status\)/);
  assert.match(detail,/Historial/);
- assert.match(detail,/No se modifica ni se crea un proveedor en el Maestro Central/);
+ assert.match(detail,/No crea ni modifica registros del Maestro Central/);
 });
 test('solicitud exige proveedor provisional y CUIT valido, conserva registro local',()=>{
  assert.match(action,/supplier\.status!=="Provisional"/);
