@@ -416,9 +416,9 @@ function handleSubmit(form){
  }
  if(action==="save-receipt"){
   const op=data.purchases.find(x=>x.id===v.operationId);if(!op){toast("No se encontró la operación.");return}
-  const itemIndex=Number(v.itemIndex),item=op.items?.[itemIndex],quantity=Number(v.quantity);
-  if(!item||!Number.isFinite(quantity)||quantity<=0||!v.date||!String(v.reportedBy||"").trim()){toast("Completá artículo, cantidad positiva, fecha y responsable.");return}
-  const ordered=Number(item.ordered||0),received=Number(item.received||0),condition=v.condition||"Conforme";
+  const itemIndex=Number(v.itemIndex),item=op.items?.[itemIndex],quantity=Number(v.quantity),condition=v.condition||"Conforme";
+  if(!item||!Number.isFinite(quantity)||quantity<0||(quantity===0&&condition!=="Faltante")||!v.date||!String(v.reportedBy||"").trim()){toast("Completá artículo, cantidad recibida válida, fecha y responsable.");return}
+  const ordered=Number(item.ordered||0),received=Number(item.received||0);
   if(received+quantity>ordered&&!["Sobrante","Mixto / requiere observación"].includes(condition)){toast("La cantidad supera lo documentado. Elegí Sobrante o Mixto y explicá la diferencia.");return}
   if(["Faltante","Sobrante","Dañado","Mixto / requiere observación"].includes(condition)&&!String(v.notes||"").trim()){toast("Describí la diferencia y la acción inmediata.");return}
   op.receipts=Array.isArray(op.receipts)?op.receipts:[];
