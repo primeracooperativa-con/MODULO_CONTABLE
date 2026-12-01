@@ -247,7 +247,7 @@ function newDoc(){
 function newPurchase(sourceDocId){
  const source=sourceDocId?data.docs.find(d=>d.id===sourceDocId):null;
  const supplierOptions=[...new Set(data.suppliers.map(x=>x.name).concat(data.purchases.map(x=>x.supplier)).filter(Boolean))];
- const body='<div class="notice info">Podés iniciar la operación antes de recibir documentación o crearla al ingresar una factura/remito. Cada renglón se escribe como Descripción|Cantidad|Unidad|Sector. Ejemplo: Filtro aceite|2|unidad|Taller. No se generan movimientos de stock.</div>'+selectField("Origen de la operación","origin",["Previo a la documentación","Creada desde comprobante"])+field("Proveedor","supplier","Razón social",source?.supplier||"")+field("Fecha de operación","date","","2026-12-01","date")+field("Descripción / referencia","description","Motivo o referencia",source?"Derivada de "+source.id:"")+field("Sectores involucrados (separados por coma)","sectors","Empaque, Frigorífico, Administración","")+field("Comprobante inicial (opcional)","sourceDoc","ID comprobante",source?.id||"")+ '<div class="field"><label>Artículos / cantidades documentadas</label><textarea name="items" rows="4" placeholder="Filtro aceite|2|unidad|Taller&#10;Detergente|10|litro|Empaque"></textarea><span class="hint">Una línea por artículo. Si todavía no hay detalle, dejalo vacío y completalo al recibir la documentación.</span></div>';
+ const body='<div class="notice info">Podés iniciar la operación antes de recibir documentación o crearla al ingresar una factura/remito. Cada renglón se escribe como Descripción|Cantidad|Unidad|Distribución. Ejemplo: Filtro aceite|2|unidad|Taller=1,Frigorífico=1. No se generan movimientos de stock.</div>'+selectField("Origen de la operación","origin",["Previo a la documentación","Creada desde comprobante"])+field("Proveedor","supplier","Razón social",source?.supplier||"")+field("Fecha de operación","date","","2026-12-01","date")+field("Descripción / referencia","description","Motivo o referencia",source?"Derivada de "+source.id:"")+field("Sectores involucrados (separados por coma)","sectors","Empaque, Frigorífico, Administración","")+field("Comprobante inicial (opcional)","sourceDoc","ID comprobante",source?.id||"")+ '<div class="field"><label>Artículos / cantidades documentadas</label><textarea name="items" rows="4" placeholder="Filtro aceite|2|unidad|Taller&#10;Detergente|10|litro|Empaque"></textarea><span class="hint">Una línea por artículo. Si todavía no hay detalle, dejalo vacío y completalo al recibir la documentación.</span></div>';
  modal("Nueva operación de compra",body,"Crear operación","save-purchase");
  if(source){const origin=document.querySelector('[name="origin"]');if(origin)origin.value="Creada desde comprobante"}
 }
@@ -383,9 +383,14 @@ function handleSubmit(form){
   if(sourceDoc&&sourceDoc.operation){toast("Ese comprobante ya está vinculado a otra operación.");return}
   const items=[];
   for(const [i,line] of String(v.items||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean).entries()){
-   const parts=line.split("|").map(x=>x.trim());
-   if(parts.length<3||!parts[0]||!Number.isFinite(Number(parts[1]))||Number(parts[1])<=0||!parts[2]){toast("Renglón "+(i+1)+": usá Descripción|Cantidad positiva|Unidad|Sector.");return}
-   items.push({name:parts[0],ordered:Number(parts[1]),received:0,unit:parts[2],sector:parts[3]||sectorsList[0],allocations:[{sector:parts[3]||sectorsList[0],quantity:Number(parts[1])}]});
+   const parts=line.split("|").map(x=>x.trim()),ordered=Number(parts[1]);
+   if(parts.length<3||!parts[0]||!Number.isFinite(ordered)||ordered<=0||!parts[2]){toast("Renglón "+(i+1)+": usá Descripción|Cantidad positiva|Unidad|Sector= cantidad.");return}
+   let allocations=[];
+   if(parts[3]){
+    allocations=parts[3].split(",").map(x=>{const pair=x.trim().split("=");return {sector:(pair[0]||"").trim(),quantity:Number((pair[1]||"").trim())}});
+    if(allocations.some(x=>!x.sector||!Number.isFinite(x.quantity)||x.quantity<=0)||Math.abs(allocations.reduce((sum,x)=>sum+x.quantity,0)-ordered)>.0001){toast("La distribución por sectores del renglón "+(i+1)+" debe sumar la cantidad documentada.");return}
+   }else allocations=[{sector:sectorsList[0],quantity:ordered}];
+   items.push({name:parts[0],ordered,received:0,unit:parts[2],sector:allocations.length===1?allocations[0].sector:"Varios sectores",allocations});
   }
   const next=Math.max(0,...data.purchases.map(x=>Number(String(x.id||"").replace(/\D/g,""))||0))+1,id="OP-"+String(next).padStart(4,"0");
   const op={id,supplier,date:v.date,sectors:sectorsList,status:"Esperando documentación",receipt:"Pendiente",imputation:"Pendiente",description,items,docs:[],receipts:[],origin:v.origin||"Previo a la documentación",history:[]};
