@@ -285,7 +285,7 @@ function articleDetail(id){
  const history=(a.history||[]).map(h=>'<div class="list-row"><div class="grow"><strong>'+esc(h.action)+'</strong><span class="sub-text">'+esc(String(h.date||"").slice(0,10))+' · '+esc(h.detail||"")+'</span></div></div>').join("");
  const presentations=(a.presentations||[]).map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+p.factor+' '+esc(a.unit)+'</td></tr>').join("");
  const codes=(a.supplierCodes||[]).map(p=>'<tr><td>'+esc(p.supplier)+'</td><td>'+esc(p.code)+'</td></tr>').join("");
- const buttons='<button class="btn" data-action="edit-article" data-id="'+a.id+'">Editar</button>'+(a.status==="Genérico provisional"||a.status==="Provisional"||a.status==="Identificado"?'<button class="btn primary" data-action="request-article-review" data-id="'+a.id+'">Solicitar homologación</button>':a.status==="Pendiente de homologación"?'<button class="btn primary" data-action="approve-article" data-id="'+a.id+'">Aprobar en demo</button><button class="btn" data-action="reject-article" data-id="'+a.id+'">Rechazar</button>':'';
+ const buttons='<button class="btn" data-action="edit-article" data-id="'+a.id+'">Editar</button>'+(a.status==="Genérico provisional"||a.status==="Provisional"||a.status==="Identificado"?'<button class="btn primary" data-action="request-article-review" data-id="'+a.id+'">Solicitar homologación</button>':["Pendiente de homologación","Modificación pendiente de revisión"].includes(a.status)?'<button class="btn primary" data-action="approve-article" data-id="'+a.id+'">Aprobar en demo</button><button class="btn" data-action="reject-article" data-id="'+a.id+'">Rechazar</button>':'';
  modal("Ficha de artículo",'<div class="kv"><div><label>Descripción</label><strong>'+esc(a.name)+'</strong></div><div><label>Código</label><strong>'+esc(a.code)+'</strong></div><div><label>Unidad base</label><strong>'+esc(a.unit)+'</strong></div><div><label>Estado</label><strong>'+esc(a.status)+'</strong></div><div><label>Sectores</label><strong>'+esc((a.sectors||[]).join(", "))+'</strong></div></div><div class="actions"><button class="btn" data-action="edit-article" data-id="'+a.id+'">Editar</button>'+buttons+'</div><h3>Presentaciones</h3>'+table(["Presentación","Equivalencia en unidad base"],presentations)+'<h3>Códigos de proveedor</h3>'+table(["Proveedor","Código"],codes)+'<h3>Historial</h3><div class="list">'+history+'</div><p class="hint">Las decisiones son locales a la demo y no actualizan el Maestro Central.</p>',"Cerrar","close-modal");
 }
 
@@ -339,7 +339,7 @@ function supplierDetail(id){
  const history=(s.history||[]).map(h=>'<div class="list-row"><div class="grow"><strong>'+esc(h.action)+'</strong><span class="sub-text">'+esc(String(h.date||"").slice(0,10))+' · '+esc(h.detail||"")+'</span></div></div>').join("");
  const docs=["cuit","iibb","bank"].map(type=>{const d=(s.documents||[]).find(x=>x.type===type)||{};const names={cuit:"Constancia CUIT / ARCA",iibb:"Ingresos Brutos",bank:"CBU / constancia bancaria"};return '<tr><td>'+names[type]+'</td><td>'+esc(d.reference||d.fileName||"Pendiente")+'</td><td>'+esc(d.status||"No informado")+'</td></tr>'}).join("");
  const canRequest=(s.status==="Provisional"||s.status==="Rechazado")&&validarCUIT(s.tax);
- const review=s.status==="Pendiente de homologación"?'<div class="actions"><button class="btn primary" data-action="approve-supplier" data-id="'+s.id+'">Aprobar en demo</button><button class="btn" data-action="reject-supplier" data-id="'+s.id+'">Rechazar solicitud</button></div>':"";
+ const review=["Pendiente de homologación","Modificación pendiente de revisión"].includes(s.status)?'<div class="actions"><button class="btn primary" data-action="approve-supplier" data-id="'+s.id+'">Aprobar en demo</button><button class="btn" data-action="reject-supplier" data-id="'+s.id+'">Rechazar solicitud</button></div>':"";
  const action=canRequest?'<button class="btn primary" data-action="request-supplier-review" data-id="'+s.id+'">Solicitar homologación</button>':"";
  const edit=s.status==="Homologado en demo"?'<button class="btn" data-action="edit-supplier" data-id="'+s.id+'">Solicitar modificación</button>':'<button class="btn" data-action="edit-supplier" data-id="'+s.id+'">Editar datos</button>';
  modal("Ficha de proveedor",'<div class="kv"><div><label>Razón social</label><strong>'+esc(s.name)+'</strong></div><div><label>CUIT</label><strong>'+esc(s.tax||"Pendiente")+'</strong></div><div><label>Localidad</label><strong>'+esc(s.city||"Pendiente")+'</strong></div><div><label>Condición fiscal</label><strong>'+esc(s.taxcondition||"Pendiente")+'</strong></div><div><label>Correo</label><strong>'+esc(s.email||"Pendiente")+'</strong></div><div><label>Estado</label><strong>'+esc(s.status)+'</strong></div></div><div class="actions">'+edit+action+review+'</div><h3>Documentación</h3>'+table(["Documento","Referencia","Estado"],docs)+'<h3>Historial</h3><div class="list">'+history+'</div><p class="hint">La aprobación es una decisión demostrativa de Contabilidad. No crea ni modifica registros del Maestro Central.</p>',"Cerrar","close-modal");
@@ -381,8 +381,8 @@ function handleSubmit(form){
   if(!sectors.length){toast("Indicá al menos un sector usuario.");return}
   if(action==="update-article"){
    const existing=data.articles.find(x=>x.id===editingArticleId);if(!existing){toast("El artículo ya no existe.");return}
-   const changed=existing.status==="Homologado en demo"&&(existing.code!==code||existing.name!==name||existing.unit!==unit||JSON.stringify(existing.presentations||[])!==JSON.stringify(presentations)||JSON.stringify(existing.supplierCodes||[])!==JSON.stringify(supplierCodes));
-   const previous={code:existing.code,name:existing.name,unit:existing.unit,presentations:existing.presentations||[],supplierCodes:existing.supplierCodes||[],sectors:existing.sectors||[]};
+   const changed=existing.status==="Homologado en demo"&&(existing.code!==code||existing.name!==name||existing.unit!==unit||JSON.stringify(existing.sectors||[])!==JSON.stringify(sectors)||JSON.stringify(existing.presentations||[])!==JSON.stringify(presentations)||JSON.stringify(existing.supplierCodes||[])!==JSON.stringify(supplierCodes));
+   const previous={code:existing.code,name:existing.name,unit:existing.unit,presentations:existing.presentations||[],supplierCodes:existing.supplierCodes||[],sectors:existing.sectors||[],status:existing.status};
    Object.assign(existing,{code,name,unit,sectors,presentations,supplierCodes});
    if(changed){existing.previousApproved=previous;existing.status="Modificación pendiente de revisión"}
    articleHistory(existing,"Datos modificados",changed?"Se modificaron datos de un artículo homologado; requiere nueva revisión.":"Edición de ficha en demo.");
@@ -402,7 +402,7 @@ function handleSubmit(form){
   const documents=["cuit","iibb","bank"].map(type=>{const ref=String(v[type+"Ref"]||"").trim();return {type,reference:ref,status:ref?"Informado":"Pendiente"}}).filter(x=>x.reference);
   if(action==="update-supplier"){
    const existing=data.suppliers.find(x=>x.id===editingSupplierId);if(!existing){toast("El proveedor ya no existe.");return}
-   const previous={name:existing.name,trade:existing.trade,tax:existing.tax,city:existing.city,taxcondition:existing.taxcondition,email:existing.email,documents:existing.documents||[]};
+   const previous={name:existing.name,trade:existing.trade,tax:existing.tax,city:existing.city,taxcondition:existing.taxcondition,email:existing.email,documents:existing.documents||[],status:existing.status};
    const changedCritical=existing.status==="Homologado en demo"&&(existing.name!==name||normalizarCUIT(existing.tax)!==tax);
    Object.assign(existing,{name,trade:String(v.trade||"").trim(),tax,city:String(v.city||"").trim(),taxcondition:String(v.taxcondition||"").trim(),email:String(v.email||"").trim(),documents});
    if(changedCritical){existing.previousApproved=previous;existing.status="Modificación pendiente de revisión"}
@@ -478,7 +478,7 @@ document.addEventListener("click",function(e){
  if(act==="request-supplier-review"){
   const supplier=data.suppliers.find(x=>x.id===a.dataset.id);
   if(!supplier){toast("No se encontró el proveedor.");return}
-  if(supplier.status!=="Provisional"){toast("Solo se puede solicitar homologación desde un alta provisional.");return}
+  if(!["Provisional","Rechazado"].includes(supplier.status)){toast("Solo se puede solicitar homologación desde un alta provisional o rechazado.");return}
   if(!validarCUIT(supplier.tax)){toast("Se necesita un CUIT válido para solicitar homologación.");return}
   if(data.suppliers.some(x=>x.id!==supplier.id&&normalizarCUIT(x.tax)===normalizarCUIT(supplier.tax))){toast("Existe otro proveedor con el mismo CUIT.");return}
   supplier.status="Pendiente de homologación";
