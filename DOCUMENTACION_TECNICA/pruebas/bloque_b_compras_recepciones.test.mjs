@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const html=await fs.readFile(new URL('../../VERSION_ACTUAL/DEMO_CONTABLE_V0.2/index.html',import.meta.url),'utf8');
 const between=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);assert.ok(i>=0&&j>i,'No se encuentra '+a);return html.slice(i,j)};
 const purchaseForm=between('function newPurchase(sourceDocId){','function newReceipt(operationId){');
-const receiptForm=between('function newReceipt(operationId){','function newPurchaseItem(operationId){');
+const receiptForm=between('function newReceipt(operationId){','function newArticle(editId){');
 const purchaseItemForm=between('function newPurchaseItem(operationId){','function newReceipt(operationId){');
 const purchaseDetail=between('function renderPurchaseDetail(){','function newDoc(){');
 const submit=between('function handleSubmit(form){','function closeModal(){');
