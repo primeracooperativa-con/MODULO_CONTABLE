@@ -138,6 +138,10 @@ function renderPurchaseDetail(){
  document.getElementById("content").innerHTML=header("Detalle de compra","Operación "+x.id+" · "+esc(x.supplier),btn("← Volver a compras","back-purchases",""))+'<div class="card"><div class="detail-top"><div><h2>'+x.id+' · '+esc(x.description)+'</h2><p class="muted small">'+(x.sectors||[]).map(esc).join(" / ")+'</p></div>'+tag(x.status)+'</div><div class="tabs">'+tabs.map(t=>'<button data-detail-tab="'+t+'" class="'+(detailTab===t?"active":"")+'">'+t+'</button>').join("")+'</div>'+body+'</div>';
  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page==="compras"));
 }
+function newDoc(){
+ const originals=data.docs.filter(d=>["Factura A","Factura B","Factura C"].includes(d.type));
+ modal("Registrar comprobante",'<div class="notice info">Las notas de crédito y débito deben vincularse con su factura original. Los remitos no llevan importes ni generan recepción automáticamente.</div><div class="form-grid">'+selectField("Tipo de comprobante","type",["Factura A","Factura B","Factura C","Remito R","Ticket","Nota de crédito","Nota de débito","Otro"])+field("Número","number","0001-00000000")+field("Proveedor","supplier","Razón social del emisor")+field("Fecha","date","","2026-12-01","date")+field("Importe total (si figura)","total","0,00")+selectField("Moneda","currency",["ARS","USD"])+selectField("Sector inicial / referencia","sector",sectors)+selectField("Estado documental","status",["Por revisar","Recibido","Validado"])+selectField("Factura original (obligatoria para NC/ND)","originalDoc",[""].concat(originals.map(d=>d.id+" · "+d.number+" · "+d.supplier)))+'</div><p class="hint">Si el documento no tiene precios, dejá el importe vacío. La recepción física se informa desde la operación.</p>',"Guardar comprobante","save-doc");
+}
 function newPurchase(sourceDocId){
  const source=sourceDocId?data.docs.find(d=>d.id===sourceDocId):null;
  const supplierOptions=[...new Set(data.suppliers.map(x=>x.name).concat(data.purchases.map(x=>x.supplier)).filter(Boolean))];
@@ -255,13 +259,38 @@ function handleSubmit(form){
  const action=form.dataset.submit,fd=new FormData(form),v=Object.fromEntries(fd.entries());
  if(action==="close-modal"){closeModal();return;}
  if(action==="save-doc"){
-  const d={id:"DC-"+String(data.docs.length+1).padStart(3,"0"),type:v.type,number:v.number,date:v.date,supplier:v.supplier,total:v.total?Number(v.total):null,currency:v.currency,status:v.status,sector:v.sector,operation:"",items:0};
-  data.docs.unshift(d);save();closeModal();render();toast("Comprobante agregado a la bandeja de demostración.");return;
+  if(!String(v.number||"").trim()||!String(v.supplier||"").trim()||!v.date){toast("Completá número, proveedor y fecha.");return}
+  const adjustment=v.type==="Nota de crédito"||v.type==="Nota de débito";
+  const original=String(v.originalDoc||"")?data.docs.find(d=>d.id===String(v.originalDoc).split(" · ")[0]):null;
+  if(adjustment&&!original){toast("La nota de crédito/débito debe vincularse con su factura original.");return}
+  if(original&&normalizeDocKey(original.supplier)!==normalizeDocKey(v.supplier)){toast("El proveedor debe coincidir con la factura original.");return}
+  const duplicate=data.docs.find(d=>normalizeDocKey(d.type)===normalizeDocKey(v.type)&&normalizeDocKey(d.number)===normalizeDocKey(v.number)&&normalizeDocKey(d.supplier)===normalizeDocKey(v.supplier));
+  if(duplicate){toast("Ya existe ese comprobante para el proveedor.");return}
+  const next=Math.max(0,...data.docs.map(d=>Number(String(d.id||"").replace(/\D/g,""))||0))+1;
+  const d={id:"DC-"+String(next).padStart(3,"0"),type:v.type,number:v.number,date:v.date,supplier:v.supplier,total:v.total===""?null:Number(v.total),currency:v.currency,status:v.status,sector:v.sector,operation:detailId||original?.operation||"",items:0,adjustsDocument:original?.id||""};
+  data.docs.unshift(d);
+  if(original){original.adjustments=Array.isArray(original.adjustments)?original.adjustments:[];original.adjustments.push(d.id);d.operation=original.operation||detailId||""}
+  if(d.operation){const op=data.purchases.find(x=>x.id===d.operation);if(op&&!op.docs.includes(d.id))op.docs.push(d.id);d.status="Vinculado"}
+  save();closeModal();render();toast(adjustment?"Nota vinculada a su factura original.":"Comprobante agregado a la bandeja.");return;
  }
  if(action==="save-purchase"){
-  const id="OP-"+String(41+data.purchases.length).padStart(4,"0");
-  data.purchases.unshift({id:id,supplier:v.supplier,date:v.date,sectors:[v.sector],docs:[],status:"Esperando documentación",receipt:"Pendiente",imputation:"Pendiente",description:v.description,items:[],history:[date(v.date)+" · Operación documental creada en demo"]});
-  save();closeModal();render();toast("Operación creada en la demo.");return;
+  const supplier=String(v.supplier||"").trim(),description=String(v.description||"").trim(),sectorsList=String(v.sectors||"").split(",").map(x=>x.trim()).filter(Boolean);
+  if(!supplier||!description||!v.date||!sectorsList.length){toast("Completá proveedor, fecha, descripción y al menos un sector.");return}
+  const sourceDoc=String(v.sourceDoc||"").trim()?data.docs.find(d=>d.id===String(v.sourceDoc).trim()):null;
+  if(v.sourceDoc&&!sourceDoc){toast("No se encontró el comprobante inicial.");return}
+  if(sourceDoc&&sourceDoc.operation){toast("Ese comprobante ya está vinculado a otra operación.");return}
+  const items=[];
+  for(const [i,line] of String(v.items||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean).entries()){
+   const parts=line.split("|").map(x=>x.trim());
+   if(parts.length<3||!parts[0]||!Number.isFinite(Number(parts[1]))||Number(parts[1])<=0||!parts[2]){toast("Renglón "+(i+1)+": usá Descripción|Cantidad positiva|Unidad|Sector.");return}
+   items.push({name:parts[0],ordered:Number(parts[1]),received:0,unit:parts[2],sector:parts[3]||sectorsList[0],allocations:[{sector:parts[3]||sectorsList[0],quantity:Number(parts[1])}]});
+  }
+  const next=Math.max(0,...data.purchases.map(x=>Number(String(x.id||"").replace(/\D/g,""))||0))+1,id="OP-"+String(next).padStart(4,"0");
+  const op={id,supplier,date:v.date,sectors:sectorsList,status:"Esperando documentación",receipt:"Pendiente",imputation:"Pendiente",description,items,docs:[],receipts:[],origin:v.origin||"Previo a la documentación",history:[]};
+  op.history.unshift({date:new Date().toISOString(),action:"Operación creada",detail:op.origin});
+  data.purchases.unshift(op);
+  if(sourceDoc){op.docs.push(sourceDoc.id);sourceDoc.operation=id;sourceDoc.status="Vinculado";op.history.unshift({date:new Date().toISOString(),action:"Comprobante inicial vinculado",detail:sourceDoc.id})}
+  save();closeModal();render();toast("Operación "+id+" creada.");return;
  }
  if(action==="save-article"||action==="update-article"){
   const code=String(v.code||"").trim(),name=String(v.name||"").trim(),unit=String(v.unit||"").trim();
