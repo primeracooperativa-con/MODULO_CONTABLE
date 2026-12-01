@@ -6,6 +6,8 @@ on:
     paths:
       - 'VERSION_ACTUAL/DEMO_CONTABLE_V0.2/index.html'
       - 'DOCUMENTACION_TECNICA/pruebas/revalidacion_lectura.test.mjs'
+      - 'DOCUMENTACION_TECNICA/pruebas/edicion_imputaciones.test.mjs'
+      - 'DOCUMENTACION_TECNICA/pruebas/proveedores_provisionales.test.mjs'
       - '.github/workflows/revalidacion-lectura.yml'
   pull_request:
     branches: [main]
