@@ -285,7 +285,7 @@ function articleDetail(id){
  const history=(a.history||[]).map(h=>'<div class="list-row"><div class="grow"><strong>'+esc(h.action)+'</strong><span class="sub-text">'+esc(String(h.date||"").slice(0,10))+' · '+esc(h.detail||"")+'</span></div></div>').join("");
  const presentations=(a.presentations||[]).map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+p.factor+' '+esc(a.unit)+'</td></tr>').join("");
  const codes=(a.supplierCodes||[]).map(p=>'<tr><td>'+esc(p.supplier)+'</td><td>'+esc(p.code)+'</td></tr>').join("");
- const buttons=a.status==="Genérico provisional"||a.status==="Provisional"||a.status==="Identificado"?'<button class="btn primary" data-action="request-article-review" data-id="'+a.id+'">Solicitar homologación</button>':a.status==="Pendiente de homologación"?'<button class="btn primary" data-action="approve-article" data-id="'+a.id+'">Aprobar en demo</button><button class="btn" data-action="reject-article" data-id="'+a.id+'">Rechazar</button>':'';
+ const buttons='<button class="btn" data-action="edit-article" data-id="'+a.id+'">Editar</button>'+(a.status==="Genérico provisional"||a.status==="Provisional"||a.status==="Identificado"?'<button class="btn primary" data-action="request-article-review" data-id="'+a.id+'">Solicitar homologación</button>':a.status==="Pendiente de homologación"?'<button class="btn primary" data-action="approve-article" data-id="'+a.id+'">Aprobar en demo</button><button class="btn" data-action="reject-article" data-id="'+a.id+'">Rechazar</button>':'';
  modal("Ficha de artículo",'<div class="kv"><div><label>Descripción</label><strong>'+esc(a.name)+'</strong></div><div><label>Código</label><strong>'+esc(a.code)+'</strong></div><div><label>Unidad base</label><strong>'+esc(a.unit)+'</strong></div><div><label>Estado</label><strong>'+esc(a.status)+'</strong></div><div><label>Sectores</label><strong>'+esc((a.sectors||[]).join(", "))+'</strong></div></div><div class="actions"><button class="btn" data-action="edit-article" data-id="'+a.id+'">Editar</button>'+buttons+'</div><h3>Presentaciones</h3>'+table(["Presentación","Equivalencia en unidad base"],presentations)+'<h3>Códigos de proveedor</h3>'+table(["Proveedor","Código"],codes)+'<h3>Historial</h3><div class="list">'+history+'</div><p class="hint">Las decisiones son locales a la demo y no actualizan el Maestro Central.</p>',"Cerrar","close-modal");
 }
 
@@ -472,6 +472,9 @@ document.addEventListener("click",function(e){
  if(act==="suggest-link"){const x=data.purchases.find(x=>x.id===detailId);if(x){const d=data.docs.find(d=>d.id===x.docs[0]);if(d)suggestions(d.id);else toast("Esta operación no tiene comprobantes para sugerir.")}}
  if(act==="confirm-link"){const d=data.docs.find(x=>x.id===a.dataset.doc),p=data.purchases.find(x=>x.id===a.dataset.operation);if(d&&p){if(!p.docs.includes(d.id))p.docs.push(d.id);d.operation=p.id;d.status="Vinculado";p.history.unshift(date(new Date().toISOString().slice(0,10))+" · Documento "+d.id+" vinculado manualmente por usuario demo");save();closeModal();render();toast("Vínculo confirmado en la demo.")}}
  if(act==="supplier-detail")supplierDetail(a.dataset.id);
+ if(act==="edit-supplier"){const supplier=data.suppliers.find(x=>x.id===a.dataset.id);if(supplier)newSupplier(supplier.id)}
+ if(act==="edit-article")newArticle(a.dataset.id)
+ if(act==="article-detail")articleDetail(a.dataset.id)
  if(act==="request-supplier-review"){
   const supplier=data.suppliers.find(x=>x.id===a.dataset.id);
   if(!supplier){toast("No se encontró el proveedor.");return}
@@ -481,6 +484,40 @@ document.addEventListener("click",function(e){
   supplier.status="Pendiente de homologación";
   supplierHistory(supplier,"Solicitud de homologación","Solicitud registrada localmente. Pendiente de revisión; sin alta en Maestro Central.");
   save();closeModal();render();toast("Solicitud de homologación registrada como pendiente.");
+ }
+ if(act==="approve-supplier"||act==="reject-supplier"){
+  const supplier=data.suppliers.find(x=>x.id===a.dataset.id);if(!supplier){toast("No se encontró el proveedor.");return}
+  if(act==="approve-supplier"){
+   if(!["Pendiente de homologación","Modificación pendiente de revisión"].includes(supplier.status)){toast("El proveedor no tiene una solicitud pendiente.");return}
+   supplier.status="Homologado en demo";supplier.previousApproved=null;
+   supplierHistory(supplier,"Homologación aprobada en demo","Decisión registrada por Contabilidad. No modifica el Maestro Central.");
+   save();closeModal();render();toast("Proveedor homologado en la demo.");
+  }else{
+   if(supplier.status==="Modificación pendiente de revisión"&&supplier.previousApproved)Object.assign(supplier,supplier.previousApproved);
+   supplier.status="Rechazado";supplier.previousApproved=null;
+   supplierHistory(supplier,"Solicitud rechazada en demo","Decisión registrada por Contabilidad. No modifica el Maestro Central.");
+   save();closeModal();render();toast("Solicitud rechazada y registrada.");
+  }
+ }
+ if(act==="approve-article"||act==="reject-article"){
+  const article=data.articles.find(x=>x.id===a.dataset.id);if(!article){toast("No se encontró el artículo.");return}
+  if(act==="approve-article"){
+   if(!["Pendiente de homologación","Modificación pendiente de revisión"].includes(article.status)){toast("El artículo no tiene una solicitud pendiente.");return}
+   article.status="Homologado en demo";article.previousApproved=null;
+   articleHistory(article,"Homologación aprobada en demo","Decisión registrada por Contabilidad. No modifica el Maestro Central.");
+   save();closeModal();render();toast("Artículo homologado en la demo.");
+  }else{
+   if(article.status==="Modificación pendiente de revisión"&&article.previousApproved)Object.assign(article,article.previousApproved);
+   article.status="Rechazado";article.previousApproved=null;
+   articleHistory(article,"Solicitud rechazada en demo","Decisión registrada por Contabilidad.");
+   save();closeModal();render();toast("Solicitud de artículo rechazada.");
+  }
+ }
+ if(act==="request-article-review"){
+  const article=data.articles.find(x=>x.id===a.dataset.id);if(!article){toast("No se encontró el artículo.");return}
+  if(!["Provisional","Genérico provisional","Identificado","Rechazado"].includes(article.status)){toast("El artículo no puede solicitar homologación desde su estado actual.");return}
+  article.status="Pendiente de homologación";articleHistory(article,"Solicitud de homologación","Solicitada por Contabilidad en la demo.");
+  save();closeModal();render();toast("Solicitud de homologación de artículo registrada.");
  }
  if(act==="back-purchases"){detailId=null;renderPurchases()}
  if(act==="close-modal")closeModal();
