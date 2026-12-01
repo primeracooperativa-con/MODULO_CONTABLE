@@ -262,7 +262,7 @@ function newArticle(editId){
  editingArticleId=existing?existing.id:null;
  if(editId&&!existing){toast("No se encontró el artículo.");return}
  const sectorsValue=(existing?.sectors||[]).join(", ");
- const presentationValue=(existing?.presentations||[]).map(x=>x.name+"="+x.factor+" "+(existing.unit||"unidad")).join(", ");
+ const presentationValue=(existing?.presentations||[]).map(x=>x.name+"="+x.factor).join(", ");
  const codesValue=(existing?.supplierCodes||[]).map(x=>x.supplier+"|"+x.code).join(", ");
  modal(existing?"Editar artículo "+existing.id:"Crear artículo provisional",'<div class="notice info">Unidad base y presentaciones: cada equivalencia indica cuántas unidades base contiene una presentación. Ejemplo: Caja=12, Pack=6. No se generan movimientos de stock.</div><div class="form-grid">'+field("Código interno","code","Código",existing?.code||"")+field("Descripción","name","Descripción del artículo",existing?.name||"")+selectField("Unidad base","unit",["unidad","litro","mililitro","kg","gramo","tonelada","bolsa","rollo","caja","metro","par","servicio"])+field("Sectores usuarios (separados por coma)","sectors","Empaque, Frigorífico",sectorsValue)+field("Presentaciones y equivalencias (separadas por coma)","presentations","Caja=12, Pack=6",presentationValue)+field("Códigos por proveedor (Proveedor|Código, separados por coma)","supplierCodes","Proveedor|Código",codesValue)+'</div>',existing?"Guardar cambios":"Crear artículo provisional",existing?"update-article":"save-article");
  const unit=document.querySelector('[name="unit"]');if(unit&&existing)unit.value=existing.unit;
@@ -403,9 +403,9 @@ function handleSubmit(form){
   if(action==="update-supplier"){
    const existing=data.suppliers.find(x=>x.id===editingSupplierId);if(!existing){toast("El proveedor ya no existe.");return}
    const previous={name:existing.name,trade:existing.trade,tax:existing.tax,city:existing.city,taxcondition:existing.taxcondition,email:existing.email,documents:existing.documents||[],status:existing.status};
-   const changedCritical=existing.status==="Homologado en demo"&&(existing.name!==name||normalizarCUIT(existing.tax)!==tax);
+   const changedCritical=existing.status==="Homologado en demo"&&(existing.name!==name||existing.trade!==String(v.trade||"").trim()||normalizarCUIT(existing.tax)!==tax||existing.city!==String(v.city||"").trim()||existing.taxcondition!==String(v.taxcondition||"").trim()||existing.email!==String(v.email||"").trim()||JSON.stringify(existing.documents||[])!==JSON.stringify(documents));
    Object.assign(existing,{name,trade:String(v.trade||"").trim(),tax,city:String(v.city||"").trim(),taxcondition:String(v.taxcondition||"").trim(),email:String(v.email||"").trim(),documents});
-   if(changedCritical){existing.previousApproved=previous;existing.status="Modificación pendiente de revisión"}
+   if(changedCritical){existing.previousApproved=previous;existing.status="Modificación pendiente de revisión"}else if(existing.status==="Pendiente de homologación"){existing.status="Pendiente de homologación"}
    supplierHistory(existing,"Datos modificados",changedCritical?"Se modificaron datos identificatorios; requiere nueva revisión de Contabilidad.":"Ficha actualizada en demo.");
    save();closeModal();editingSupplierId=null;render();toast(changedCritical?"Cambios guardados y enviados a revisión.":"Proveedor actualizado.");return;
   }
