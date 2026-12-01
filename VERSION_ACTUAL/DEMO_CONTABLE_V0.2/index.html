@@ -124,138 +124,34 @@ function renderPurchases(){
 function renderPurchaseDetail(){
  const x=data.purchases.find(z=>z.id===detailId);if(!x){detailId=null;renderPurchases();return}
  const docs=x.docs.map(id=>data.docs.find(d=>d.id===id)).filter(Boolean);
- const tabs=["Resumen","Documentación","Artículos","Recepciones","Imputaciones","Historial"];
- let body='';
- if(detailTab==="Resumen")body='<div class="kv"><div><label>Proveedor</label><strong>'+esc(x.supplier)+'</strong></div><div><label>Fecha de operación</label><strong>'+date(x.date)+'</strong></div><div><label>Sector/es</label><strong>'+x.sectors.map(esc).join(" / ")+'</strong></div><div><label>Documentación</label><strong>'+docs.length+' documento(s)</strong></div><div><label>Recepción física</label><strong>'+esc(x.receipt)+'</strong></div><div><label>Imputación</label><strong>'+esc(x.imputation)+'</strong></div></div><div class="notice info" style="margin-top:15px"><strong>Responsabilidad sectorial</strong>La modalidad de recepción física de '+x.sectors.join(", ")+' debe definirse con sus responsables. Esta demo no determina quién recibe ni valida por ellos.</div>';
- if(detailTab==="Documentación")body=table(["Tipo","Número","Fecha","Importe","Estado"],docs.map(d=>'<tr><td>'+esc(d.type)+'</td><td>'+esc(d.number)+'</td><td>'+date(d.date)+'</td><td>'+money(d.total)+'</td><td>'+tag(d.status)+'</td></tr>').join(""))+'<div style="margin-top:12px">'+btn("＋ Registrar otro comprobante","new-doc","primary")+' '+btn("Buscar sugerencias de vínculo","suggest-link")+'</div>';
- if(detailTab==="Artículos")body=table(["Artículo","Cantidad documentada","Recibido","Unidad","Diferencia"],x.items.map(a=>'<tr><td class="main-text">'+esc(a.name)+'</td><td>'+a.ordered+'</td><td>'+a.received+'</td><td>'+esc(a.unit)+'</td><td>'+Math.max(0,a.ordered-a.received)+'</td></tr>').join(""));
- if(detailTab==="Recepciones")body='<div class="notice warn"><strong>Recepción física según cada sector</strong>La modalidad y las personas habilitadas están pendientes de definición con el responsable sectorial. Las cantidades mostradas son datos ficticios de ejemplo.</div>'+table(["Artículo","Documentado","Recepción informada","Pendiente"],x.items.map(a=>'<tr><td>'+esc(a.name)+'</td><td>'+a.ordered+' '+esc(a.unit)+'</td><td>'+a.received+' '+esc(a.unit)+'</td><td>'+Math.max(0,a.ordered-a.received)+' '+esc(a.unit)+'</td></tr>').join(""));
- if(detailTab==="Imputaciones"){const im=data.imputations.filter(z=>z.operation===x.id);body=im.length?im.map(m=>'<div class="card"><div class="split"><strong>'+esc(m.concept)+'</strong>'+tag(m.status)+'</div><p class="muted small">Modalidad: '+esc(m.mode)+' · Base: '+money(m.total)+'</p>'+table(["Sector","Importe","Participación"],m.rows.map(r=>'<tr><td>'+esc(r.sector)+'</td><td>'+money(r.amount)+'</td><td>'+r.percent+'%</td></tr>').join(""))+'</div>').join(""):empty("Sin imputaciones registradas","La distribución de esta operación todavía no fue cargada.")+'<button class="btn primary" data-action="new-imputation" data-operation="'+x.id+'">＋ Nueva imputación</button>'}
- if(detailTab==="Historial")body='<div class="list">'+x.history.map(h=>'<div class="list-row"><div class="list-icon">•</div><div class="grow">'+esc(h)+'</div></div>').join("")+'</div>';
- document.getElementById("content").innerHTML=header("Detalle de compra","Operación "+x.id+" · "+esc(x.supplier),btn("← Volver a compras","back-purchases",""))+'<div class="card"><div class="detail-top"><div><h2>'+x.id+' · '+esc(x.description)+'</h2><p class="muted small">'+x.sectors.map(esc).join(" / ")+'</p></div>'+tag(x.status)+'</div><div class="tabs">'+tabs.map(t=>'<button data-detail-tab="'+t+'" class="'+(detailTab===t?"active":"")+'">'+t+'</button>').join("")+'</div>'+body+'</div>';
+ x.receipts=Array.isArray(x.receipts)?x.receipts:[];
+ const tabs=["Resumen","Documentación","Artículos","Recepciones","Imputaciones","Historial"];let body="";
+ if(detailTab==="Resumen")body='<div class="kv"><div><label>Proveedor</label><strong>'+esc(x.supplier)+'</strong></div><div><label>Fecha de operación</label><strong>'+date(x.date)+'</strong></div><div><label>Origen</label><strong>'+esc(x.origin||"No informado")+'</strong></div><div><label>Sectores</label><strong>'+(x.sectors||[]).map(esc).join(" / ")+'</strong></div><div><label>Documentos</label><strong>'+docs.length+'</strong></div><div><label>Recepciones</label><strong>'+x.receipts.length+'</strong></div></div><div class="notice info">La recepción la informa el sector y la revisa Contabilidad. Los registros de esta demo no mueven stock ni generan pagos.</div>';
+ if(detailTab==="Documentación")body=table(["Tipo","Número","Fecha","Importe","Estado","Acción"],docs.map(d=>'<tr><td>'+esc(d.type)+'</td><td>'+esc(d.number)+'</td><td>'+date(d.date)+'</td><td>'+money(d.total)+'</td><td>'+tag(d.status)+'</td><td><button class="link-btn" data-action="doc-view" data-doc="'+d.id+'">Ver</button></td></tr>').join(""))+'<div class="actions">'+btn("＋ Registrar comprobante","new-doc","primary")+' '+btn("Buscar sugerencias","suggest-link")+'</div>';
+ if(detailTab==="Artículos")body=table(["Artículo","Cantidad documentada","Recibida acumulada","Unidad","Pendiente","Sector"],(x.items||[]).map(a=>'<tr><td>'+esc(a.name)+'</td><td>'+Number(a.ordered||0)+'</td><td>'+Number(a.received||0)+'</td><td>'+esc(a.unit)+'</td><td>'+Math.max(0,Number(a.ordered||0)-Number(a.received||0))+'</td><td>'+esc(a.sector||"Por asignar")+'</td></tr>').join(""))+'<p class="hint">Las cantidades recibidas se acumulan desde las recepciones informadas y revisadas.</p>';
+ if(detailTab==="Recepciones"){
+  const receiptRows=x.receipts.map(r=>'<tr><td>'+date(r.date)+'</td><td>'+esc((x.items[r.itemIndex]||{}).name||"Artículo eliminado")+'</td><td>'+r.quantity+' '+esc((x.items[r.itemIndex]||{}).unit||"")+'</td><td>'+tag(r.condition)+'</td><td>'+esc(r.reportedBy)+'</td><td>'+tag(r.status)+'</td><td>'+esc(r.notes||"")+'</td><td>'+(r.status==="Informada"?'<button class="link-btn" data-action="review-receipt" data-id="'+r.id+'" data-decision="approve">Confirmar</button> <button class="link-btn" data-action="review-receipt" data-id="'+r.id+'" data-decision="return">Devolver</button>':'—')+'</td></tr>').join("");
+  body='<div class="notice warn">El registro de recepción es informativo hasta que Contabilidad lo revise. Faltantes, sobrantes y daños quedan trazados; no se corrigen ni descartan automáticamente.</div>'+btn("＋ Informar nueva entrega","new-receipt","primary")+' '+table(["Fecha","Artículo","Cantidad","Condición","Informó","Estado","Observaciones","Revisión"],receiptRows);
+ }
+ if(detailTab==="Imputaciones"){const im=data.imputations.filter(z=>z.operation===x.id);body=im.length?im.map(m=>'<div class="card"><div class="split"><strong>'+esc(m.concept)+'</strong>'+tag(m.status)+'</div><p class="muted small">Modalidad: '+esc(m.mode)+' · Base: '+money(m.total)+'</p>'+table(["Sector","Importe","Participación"],m.rows.map(r=>'<tr><td>'+esc(r.sector)+'</td><td>'+money(r.amount)+'</td><td>'+r.percent+'%</td></tr>').join(""))+'</div>').join(""):empty("Sin imputaciones registradas","Todavía no se cargó una distribución.")+'<button class="btn primary" data-action="new-imputation" data-operation="'+x.id+'">＋ Nueva imputación</button>'}
+ if(detailTab==="Historial")body='<div class="list">'+(x.history||[]).map(h=>'<div class="list-row"><div class="list-icon">•</div><div class="grow">'+esc(typeof h==="string"?h:(h.date+" · "+h.action+" · "+(h.detail||"")))+'</div></div>').join("")+'</div>';
+ document.getElementById("content").innerHTML=header("Detalle de compra","Operación "+x.id+" · "+esc(x.supplier),btn("← Volver a compras","back-purchases",""))+'<div class="card"><div class="detail-top"><div><h2>'+x.id+' · '+esc(x.description)+'</h2><p class="muted small">'+(x.sectors||[]).map(esc).join(" / ")+'</p></div>'+tag(x.status)+'</div><div class="tabs">'+tabs.map(t=>'<button data-detail-tab="'+t+'" class="'+(detailTab===t?"active":"")+'">'+t+'</button>').join("")+'</div>'+body+'</div>';
  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page==="compras"));
 }
-function readerDateToISO(value){
- const s=String(value||'').trim(),m=s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
- if(m)return m[3]+'-'+m[2]+'-'+m[1];
- return /^\d{4}-\d{2}-\d{2}$/.test(s)?s:s;
+function newPurchase(sourceDocId){
+ const source=sourceDocId?data.docs.find(d=>d.id===sourceDocId):null;
+ const supplierOptions=[...new Set(data.suppliers.map(x=>x.name).concat(data.purchases.map(x=>x.supplier)).filter(Boolean))];
+ const body='<div class="notice info">Podés iniciar la operación antes de recibir documentación o crearla al ingresar una factura/remito. Cada renglón se escribe como Descripción|Cantidad|Unidad|Sector. Ejemplo: Filtro aceite|2|unidad|Taller. No se generan movimientos de stock.</div>'+selectField("Origen de la operación","origin",["Previo a la documentación","Creada desde comprobante"])+field("Proveedor","supplier","Razón social",source?.supplier||"")+field("Fecha de operación","date","","2026-12-01","date")+field("Descripción / referencia","description","Motivo o referencia",source?"Derivada de "+source.id:"")+field("Sectores involucrados (separados por coma)","sectors","Empaque, Frigorífico, Administración","")+field("Comprobante inicial (opcional)","sourceDoc","ID comprobante",source?.id||"")+ '<div class="field"><label>Artículos / cantidades documentadas</label><textarea name="items" rows="4" placeholder="Filtro aceite|2|unidad|Taller&#10;Detergente|10|litro|Empaque"></textarea><span class="hint">Una línea por artículo. Si todavía no hay detalle, dejalo vacío y completalo al recibir la documentación.</span></div>';
+ modal("Nueva operación de compra",body,"Crear operación","save-purchase");
+ if(source){const origin=document.querySelector('[name="origin"]');if(origin)origin.value="Creada desde comprobante"}
 }
-function normalizeDocKey(value){
- return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
-}
-function readerTypeLabel(r){
- const type=String(r.tipo||'Comprobante').trim(),letter=String(r.letra||'').trim();
- if(type.toLowerCase()==='factura'&&letter)return 'Factura '+letter;
- if(type.toLowerCase()==='remito')return 'Remito '+(letter||'R');
- return type;
-}
-function importReaderJSON(file){
- if(!file)return;
- if(file.size>5*1024*1024){toast("El JSON supera 5 MB. Exportá nuevamente la lectura desde el lector.");return;}
- file.text().then(raw=>{
-  let r;
-  try{r=JSON.parse(raw)}catch(e){throw new Error("El archivo no contiene un JSON válido.")}
-  if(!r||r.ambiente!=="DEMO"||r.no_registra_stock!==true||r.no_contabiliza!==true||!Array.isArray(r.articulos)||!String(r.tipo||"").trim()){
-   throw new Error("El archivo no parece una exportación DEMO válida del lector V16.1.");
-  }
-  const type=readerTypeLabel(r),number=String(r.numero||"Sin número").trim(),supplier=String(r.proveedor||"Proveedor pendiente de identificar").trim();
-  const supplierKey=normalizeDocKey(supplier),typeKey=normalizeDocKey(type),numberKey=normalizeDocKey(number);
-  const duplicate=data.docs.find(d=>normalizeDocKey(d.type)===typeKey&&normalizeDocKey(d.number)===numberKey&&supplierKey&&normalizeDocKey(d.supplier)===supplierKey);
-  const sectorsFound=[...new Set(r.articulos.map(a=>String(a.sector||"").trim()).filter(x=>x&&x!=="Pendiente"&&x!=="Por determinar"))];
-  const sector=sectorsFound.length===1?sectorsFound[0]:sectorsFound.length>1?"Varios sectores":"Pendiente de asignar";
-  const record={
-   type:type,number:number,date:readerDateToISO(r.fecha),supplier:supplier,total:r.total==null?null:Number(r.total),
-   currency:r.moneda||"No determinada",sector:sector,items:r.articulos.length,status:"Por revisar",
-   source:"Lector V16.1",readerFilename:String(r.nombre_archivo||file.name),readerReviewed:!!r.revisado_local,
-   readerData:r,cuit_proveedor:r.cuit_proveedor||"",operation:""
-  };
-  if(duplicate){
-   if(duplicate.readerData){toast("Este comprobante ya tiene una lectura importada. No se creó un duplicado.");return;}
-   const oldId=duplicate.id,oldOperation=duplicate.operation||"",oldSector=duplicate.sector,oldStatus=duplicate.status;
-   const oldTotal=duplicate.total==null||duplicate.total===""?null:Number(duplicate.total);
-   const dateChanged=readerDateToISO(duplicate.date)!==record.date;
-   const amountChanged=oldTotal!==record.total||
-    String(duplicate.currency||"No determinada").trim().toUpperCase()!==String(record.currency).trim().toUpperCase();
-   const needsRevalidation=(oldStatus==="Validado"||oldStatus==="Vinculado")&&(dateChanged||amountChanged);
-   const keepStatus=!needsRevalidation&&(oldStatus==="Validado"||oldStatus==="Vinculado")?oldStatus:"Por revisar";
-   const keepSector=(sector==="Pendiente de asignar"&&oldSector)?oldSector:sector;
-   Object.assign(duplicate,record,{id:oldId,operation:oldOperation,sector:keepSector,status:keepStatus});
-   save();renderDocs();
-   toast(needsRevalidation
-    ?"El comprobante "+duplicate.id+" volvió a «Por revisar» porque la lectura cambió la fecha, el importe o la moneda."
-    :"Lectura incorporada al comprobante existente "+duplicate.id+". No se creó un duplicado.");
-   return;
-  }
-  const nextId=Math.max(0,...data.docs.map(d=>Number(String(d.id||"").replace(/\D/g,""))||0))+1;
-  data.docs.unshift(Object.assign({id:"DC-"+String(nextId).padStart(3,"0")},record));
-  save();renderDocs();toast("Lectura incorporada a la bandeja como pendiente de validación contable.");
- }).catch(e=>toast(e.message||"No se pudo importar el JSON."));
-}
-function viewReaderDocument(id){
- const d=data.docs.find(x=>x.id===id);if(!d||!d.readerData){toast("Este comprobante no tiene una lectura del lector importada.");return;}
- const r=d.readerData,items=Array.isArray(r.articulos)?r.articulos:[];
- const rows=items.map(a=>'<tr><td>'+esc(a.codigo_proveedor||a.codigo_generico||"—")+'</td><td>'+esc(a.descripcion||"—")+'</td><td>'+esc(a.cantidad??"—")+'</td><td>'+esc(a.unidad||"—")+'</td><td>'+(a.precio_unitario==null?"—":money(a.precio_unitario))+'</td><td>'+esc(a.sector||"Pendiente")+'</td></tr>').join("");
- const warnings=(r.advertencias||[]).length?'<div class="notice warn"><strong>Advertencias del lector</strong><ul>'+r.advertencias.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></div>':'';
- const body='<div class="notice info"><strong>Importación desde Lector V16.1</strong>El resultado se conserva como lectura pendiente de validación contable. El PDF/foto original no se adjunta en esta demo; se conserva el nombre del archivo y los datos exportados.</div><div class="kv"><div><label>Tipo y número</label><strong>'+esc(d.type)+' '+esc(d.number)+'</strong></div><div><label>Fecha</label><strong>'+date(d.date)+'</strong></div><div><label>Proveedor</label><strong>'+esc(d.supplier)+'</strong></div><div><label>CUIT proveedor</label><strong>'+esc(r.cuit_proveedor||"—")+'</strong></div><div><label>Total</label><strong>'+(d.total==null?"—":money(d.total))+'</strong></div><div><label>Archivo original</label><strong>'+esc(d.readerFilename||"—")+'</strong></div><div><label>Estado de lectura</label><strong>'+(d.readerReviewed?"Revisado en lector; pendiente de validación contable":"Pendiente de revisión en lector")+'</strong></div></div><div style="margin-top:14px"><strong>Artículos interpretados · '+items.length+'</strong></div>'+table(["Código","Descripción","Cantidad","Unidad","Precio unitario","Sector"],rows||'<tr><td colspan="6">Sin artículos interpretados</td></tr>')+warnings;
- modal("Lectura importada · "+d.id,body,"Cerrar","close-modal");
-}
-function renderDocs(){
- const rows=data.docs.map(d=>'<tr><td><span class="main-text">'+esc(d.type)+'</span><span class="sub-text">'+esc(d.number)+(d.source?' · '+esc(d.items)+' renglón(es) · '+esc(d.source):'')+'</span></td><td>'+esc(d.supplier)+'</td><td>'+date(d.date)+'</td><td>'+(d.total===null?"—":money(d.total))+'</td><td>'+esc(d.sector)+'</td><td>'+tag(d.status)+'</td><td>'+(d.readerData?'<button class="link-btn" data-action="doc-view" data-doc="'+d.id+'">Ver lectura</button> ':'')+'<button class="link-btn" data-action="doc-suggest" data-doc="'+d.id+'">Vínculos</button></td></tr>').join("");
- const body='<div class="notice info"><strong>Lector V16.1 integrado en Comprobantes</strong>Cargá el PDF o la imagen en el lector, revisá los campos y artículos y presioná «Exportar JSON». Después importá ese JSON aquí para incorporar la lectura a la bandeja. La importación no valida contablemente ni registra stock. Si cambia la fecha, el importe o la moneda de un comprobante ya validado o vinculado, vuelve a «Por revisar» sin perder su vínculo con la operación.</div><div class="card"><div class="card-head"><div><h2>Lector de comprobantes V16.1</h2><p>Se utiliza el lector existente, sin modificar su código ni sus reglas.</p></div><a class="btn small" href="../index.html" target="_blank" rel="noopener">Abrir en otra pestaña ↗</a></div><iframe title="Lector de comprobantes V16.1" src="../index.html" style="display:block;width:100%;height:1320px;border:1px solid var(--line);border-radius:9px;background:#fff"></iframe></div><div class="card"><div class="card-head"><div><h2>Incorporar lectura a la bandeja</h2><p>Seleccioná el archivo JSON que descargaste desde el lector.</p></div></div><div class="notice warn"><strong>Importante</strong>Se incorpora la información interpretada y corregida, no el PDF o la foto original. Conservá el comprobante original en el archivo documental institucional.</div><input id="reader-json" type="file" accept=".json,application/json" style="display:none"><div class="actions"><button class="btn primary" data-action="pick-reader-json">＋ Importar lectura JSON</button></div></div><div class="toolbar"><div class="search"><input id="doc-search" placeholder="Buscar proveedor, número o tipo..."></div><select id="doc-status"><option value="">Todos los estados</option><option>Por revisar</option><option>Validado</option><option>Vinculado</option></select></div><div class="card">'+table(["Comprobante","Proveedor","Fecha","Total","Sector","Estado","Relaciones"],rows)+'</div>';
- pageShell("Comprobantes","Carga con el lector existente, incorporación de lecturas y seguimiento documental.",btn("＋ Registrar comprobante","new-doc","primary"),body);
- const q=document.getElementById("doc-search"),f=document.getElementById("doc-status"),jsonInput=document.getElementById("reader-json");
- function filter(){document.querySelectorAll("#content .table-wrap tbody tr").forEach((tr,i)=>{const d=data.docs[i];if(!d)return;tr.style.display=(!q.value||(d.supplier+" "+d.number+" "+d.type).toLowerCase().includes(q.value.toLowerCase()))&&(!f.value||d.status===f.value)?"":"none"})}
- q.addEventListener("input",filter);f.addEventListener("change",filter);
- jsonInput.addEventListener("change",e=>{const file=e.target.files&&e.target.files[0];if(file)importReaderJSON(file);e.target.value=""});
-}
-function renderArticles(){
- const rows=data.articles.map(a=>'<tr><td><span class="main-text">'+esc(a.code)+'</span><span class="sub-text">'+esc(a.id)+'</span></td><td>'+esc(a.name)+'</td><td>'+esc(a.unit)+'</td><td>'+esc((a.sectors||[]).join(" / "))+'</td><td>'+esc((a.presentations||[]).length)+' presentación(es)</td><td>'+tag(a.status)+'</td><td><button class="link-btn" data-action="article-detail" data-id="'+a.id+'">Ver / editar</button></td></tr>').join('');
- const body='<div class="notice info"><strong>Maestro de artículos de Contabilidad</strong>Se pueden crear artículos provisionales y solicitar su homologación. Las presentaciones expresan equivalencias respecto de la unidad base; no actualizan stock.</div><div class="toolbar"><div class="search"><input id="article-search" placeholder="Buscar código, descripción, proveedor o sector..."></div><select id="article-state"><option value="">Todos los estados</option><option>Identificado</option><option>Genérico provisional</option><option>Pendiente de homologación</option><option>Homologado en demo</option><option>Rechazado</option><option>Modificación pendiente de revisión</option></select></div><div class="card">'+table(["Código","Descripción","Unidad base","Sectores usuarios","Presentaciones","Estado","Ficha"],rows)+'</div>';
- pageShell("Artículos","Identificación, unidades, presentaciones, códigos por proveedor y homologación demostrativa.",btn("＋ Crear artículo provisional","new-article","primary"),body);
- const q=document.getElementById("article-search"),f=document.getElementById("article-state");
- function filter(){document.querySelectorAll("#content tbody tr").forEach((tr,i)=>{const a=data.articles[i];tr.style.display=(!q.value||(a.code+" "+a.name+" "+(a.sectors||[]).join(" ")+" "+(a.supplierCodes||[]).map(x=>x.code).join(" ")).toLowerCase().includes(q.value.toLowerCase()))&&(!f.value||a.status===f.value)?"":"none"})}
- q.addEventListener("input",filter);f.addEventListener("change",filter);
-}
-
-function renderSuppliers(){
- const rows=data.suppliers.map(s=>'<tr><td><span class="main-text">'+esc(s.name)+'</span><span class="sub-text">'+esc(s.trade||'')+'</span></td><td>'+esc(s.tax||'Pendiente')+'</td><td>'+esc(s.city||'—')+'</td><td>'+supplierDocumentCount(s)+'</td><td>'+tag(s.status)+'</td><td><button class="link-btn" data-action="supplier-detail" data-id="'+s.id+'">Ver / editar</button></td></tr>').join('');
- const body='<div class="notice"><strong>Gestión de proveedores de Contabilidad</strong>Las altas y decisiones de homologación se registran localmente en esta demo. No crean ni modifican proveedores en el Maestro Central.</div><div class="toolbar"><div class="search"><input id="supplier-search" placeholder="Buscar razón social, CUIT o nombre comercial..."></div><select id="supplier-state"><option value="">Todos los estados</option><option>Provisional</option><option>Pendiente de homologación</option><option>Homologado en demo</option><option>Rechazado</option><option>Modificación pendiente de revisión</option><option>Identificado</option></select></div><div class="card">'+table(["Razón social / nombre comercial","CUIT","Localidad","Documentos","Estado","Ficha"],rows)+'</div>';
- pageShell("Proveedores","Altas provisionales, documentación, solicitudes y decisiones de homologación demostrativa.",btn("＋ Alta provisional","new-supplier","primary"),body);
- const q=document.getElementById("supplier-search"),f=document.getElementById("supplier-state");
- function filter(){document.querySelectorAll("#content tbody tr").forEach((tr,i)=>{const x=data.suppliers[i];tr.style.display=(!q.value||(x.name+" "+x.tax+" "+x.trade).toLowerCase().includes(q.value.toLowerCase()))&&(!f.value||x.status===f.value)?"":"none"})}
- q.addEventListener("input",filter);f.addEventListener("change",filter);
-}
-function supplierDocumentCount(s){return (Array.isArray(s.documents)?s.documents:[]).filter(d=>d.reference||d.fileName).length}
-
-function renderServices(){
- const rows=data.services.map(s=>'<tr><td><span class="main-text">'+esc(s.name)+'</span><span class="sub-text">'+s.id+'</span></td><td>'+esc(s.provider)+'</td><td>'+date(s.date)+'</td><td>'+esc(s.sector)+'</td><td>'+money(s.amount)+'</td><td>'+tag(s.status)+'</td></tr>').join("");
- const body='<div class="notice info"><strong>Sección independiente de Artículos</strong>Servicios y gastos no generan existencias ni movimientos de stock. Comparten proveedor, comprobantes e imputaciones.</div><div class="card">'+table(["Concepto","Proveedor","Fecha","Sector","Importe","Estado"],rows)+'</div>';
- pageShell("Servicios y Gastos","Registro documental de fletes, reparaciones, mantenimiento, servicios y otros gastos.",btn("＋ Registrar servicio/gasto","new-service","primary"),body);
-}
-function renderImputations(){
- const rows=data.imputations.map(m=>'<tr><td><span class="main-text">'+m.id+'</span><span class="sub-text">'+esc(m.operation)+' · '+esc(m.concept)+'</span></td><td>'+esc(m.mode)+'</td><td>'+money(m.total)+'</td><td>'+m.rows.map(r=>esc(r.sector)+" "+r.percent+"%").join("<br>")+'</td><td>'+tag(m.status)+'</td><td><button class="link-btn" data-action="edit-imputation" data-id="'+m.id+'">Editar</button></td></tr>').join("");
- const body='<div class="notice info"><strong>Tres modalidades disponibles</strong>Porcentajes, importes o cantidades, elegidas según cada operación. La imputación no genera un asiento ni un movimiento físico de stock.</div><div class="card">'+table(["Imputación","Modalidad","Base","Distribución","Estado","Acción"],rows)+'</div>';
- pageShell("Imputaciones","Distribución de importes y cantidades por sector, cuenta y centro de costo.",btn("＋ Nueva imputación","new-imputation","primary"),body);
-}
-function renderCosts(){
- const body='<div class="notice info"><strong>Datos de demostración</strong>Compras y consumos se muestran por separado. Los consumos reales deberán provenir de movimientos confirmados por los módulos sectoriales y el servicio común de stock.</div><div class="grid stats">'+stat("Compras documentadas",money(4200000),"Ejemplo de período")+stat("Consumos imputados",money(2760000),"Ejemplo de período")+stat("Artículos compartidos","3","Entre dos o más sectores")+stat("Variación de precios","+8,4%","Ejemplo contra período anterior")+'</div><div class="two-col"><section class="card"><div class="card-head"><div><h2>Distribución de consumo</h2><p>Participación por sector · datos ficticios</p></div></div><div class="bar-row"><span>Empaque</span><div class="bar"><span style="width:62%"></span></div><strong>62%</strong></div><div class="bar-row"><span>Frigorífico</span><div class="bar blue"><span style="width:28%"></span></div><strong>28%</strong></div><div class="bar-row"><span>Maestranza</span><div class="bar amber"><span style="width:10%"></span></div><strong>10%</strong></div></section><section class="card"><div class="card-head"><div><h2>Precio de compra</h2><p>Historial ilustrativo de un artículo</p></div></div><div class="bar-row"><span>Septiembre</span><div class="bar blue"><span style="width:64%"></span></div><strong>$1.080</strong></div><div class="bar-row"><span>Octubre</span><div class="bar blue"><span style="width:73%"></span></div><strong>$1.220</strong></div><div class="bar-row"><span>Noviembre</span><div class="bar"><span style="width:82%"></span></div><strong>$1.350</strong></div></section></div><div class="card"><div class="card-head"><div><h2>Lectura correcta de costos</h2><p>Separación de conceptos para evitar conclusiones erróneas</p></div></div>'+table(["Dato","Qué representa","Fuente futura"],[['Compra','Cantidad e importe documentados','Comprobantes / Contabilidad'],['Recepción','Cantidad efectivamente recibida','Módulo sectorial'],['Stock','Existencia registrada','Servicio común de stock'],['Consumo','Cantidad efectivamente utilizada','Módulo sectorial'],['Costo imputado','Destino contable del importe','Contabilidad / imputaciones']])+'</div>';
- pageShell("Costos y consumos","Análisis conjunto de costos de compra, evolución de precios y consumos por sector.", "",body);
-}
-function renderReports(){
- const body='<div class="notice info"><strong>Informes ilustrativos</strong>En esta demo se utilizan datos ficticios. Los informes definitivos dependerán de los maestros, imputaciones y consumos confirmados.</div><div class="grid three-col"><div class="card"><div class="main-text">Compras por proveedor</div><p class="muted small">Importes documentados por período y proveedor.</p><button class="btn small" data-action="export-docs">Exportar CSV</button></div><div class="card"><div class="main-text">Imputaciones por sector</div><p class="muted small">Distribución de importes y porcentajes.</p><button class="btn small" data-action="export-imputations">Exportar CSV</button></div><div class="card"><div class="main-text">Artículos y precios</div><p class="muted small">Códigos, unidades y referencias de compra.</p><button class="btn small" data-action="export-articles">Exportar CSV</button></div></div><div class="card"><div class="card-head"><div><h2>Controles antes de emitir informes</h2><p>Los datos pendientes no deben mezclarse con información confirmada.</p></div></div><ul><li>Separar comprobantes revisados de comprobantes pendientes.</li><li>Mostrar documentos vinculados y sugerencias sin confirmar por separado.</li><li>Distinguir compras, recepciones y consumos.</li><li>Identificar imputaciones incompletas y artículos genéricos.</li><li>Conservar filtros, período y fecha de generación.</li></ul></div>';
- pageShell("Informes","Consultas y exportaciones de información documental, imputaciones y costos.", "",body);
-}
-function modal(title,body,submitLabel,submitAction){
- const root=document.getElementById("modal-root");
- root.innerHTML='<div class="modal-back" id="modal-back"><div class="modal"><div class="modal-head"><h2>'+title+'</h2><button class="close" data-action="close-modal">×</button></div><form id="modal-form" data-submit="'+submitAction+'"><div class="modal-body">'+body+'</div><div class="modal-foot"><button type="button" class="btn" data-action="close-modal">Cancelar</button><button type="submit" class="btn primary">'+submitLabel+'</button></div></form></div></div>';
-}
-function field(label,name,placeholder,value,type){return '<div class="field"><label>'+label+'</label><input name="'+name+'" type="'+(type||"text")+'" placeholder="'+(placeholder||"")+'" value="'+(value||"")+'"></div>'}
-function selectField(label,name,opts){return '<div class="field"><label>'+label+'</label><select name="'+name+'">'+opts.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join("")+'</select></div>'}
-function newDoc(){
- modal("Registrar comprobante",'<div class="notice info">Carga manual de demostración. El lector automático actual es independiente; esta pantalla no procesa archivos ni guarda documentos adjuntos.</div><div class="form-grid">'+selectField("Tipo de comprobante","type",["Factura A","Factura B","Factura C","Remito R","Ticket","Nota de crédito","Otro"])+field("Número","number","0001-00000000")+field("Proveedor","supplier","Razón social del emisor")+field("Fecha","date", "", "2026-11-27","date")+field("Importe total (si figura)","total","0,00")+selectField("Moneda","currency",["ARS","USD"])+selectField("Sector inicial / referencia","sector",sectors)+selectField("Estado documental","status",["Por revisar","Recibido","Validado"])+'</div><p class="hint">Si el documento no tiene precios (por ejemplo, un remito), dejá el importe vacío. La recepción física no se confirma desde esta pantalla.</p>',"Guardar comprobante","save-doc");
-}
-function newPurchase(){
- modal("Nueva operación documental",'<div class="notice info">Crea una referencia documental de demostración. No crea orden de compra ni movimiento de stock.</div><div class="form-grid">'+field("Proveedor","supplier","Proveedor")+field("Fecha","date","","2026-11-27","date")+field("Descripción","description","Motivo o referencia")+selectField("Sector principal","sector",sectors)+'</div>',"Crear operación","save-purchase");
+function newReceipt(operationId){
+ const p=data.purchases.find(x=>x.id===operationId);if(!p)return;
+ if(!p.items?.length){toast("La operación todavía no tiene artículos documentados. Agregalos desde el comprobante o completá el detalle primero.");return}
+ const opts=p.items.map((x,i)=>i+" · "+x.name+" (pendiente "+Math.max(0,Number(x.ordered||0)-Number(x.received||0))+ " "+x.unit+")");
+ modal("Registrar recepción informada",'<div class="notice info">El sector registra lo recibido. Contabilidad revisa y confirma o devuelve la recepción. Se admiten entregas parciales y varias recepciones por artículo.</div>'+selectField("Artículo","itemIndex",opts)+field("Cantidad recibida en esta entrega","quantity","0","","number")+selectField("Condición","condition",["Conforme","Faltante","Sobrante","Dañado","Mixto / requiere observación"])+field("Fecha de recepción","date","","2026-12-01","date")+field("Responsable / sector que informa","reportedBy","Responsable del sector")+field("Observaciones / acción inmediata","notes","Detalle de diferencias, daños o acciones") ,"Registrar recepción","save-receipt");
+ document.querySelector('[name="operationId"]')?.remove();
+ const form=document.getElementById("modal-form");if(form){const hidden=document.createElement("input");hidden.type="hidden";hidden.name="operationId";hidden.value=operationId;form.appendChild(hidden)}
 }
 function newArticle(editId){
  const existing=editId?data.articles.find(x=>x.id===editId):null;
