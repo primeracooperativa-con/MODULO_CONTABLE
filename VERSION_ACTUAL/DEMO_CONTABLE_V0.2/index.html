@@ -277,6 +277,8 @@ function newImputation(operation,editId){
  modal(existing?"Editar imputación "+existing.id:"Nueva imputación",body,existing?"Guardar cambios":"Validar y guardar",existing?"update-imputation":"save-imputation");
  const sel=document.querySelector('[name="operation"]');if(sel){const idx=data.purchases.findIndex(x=>x.id===selectedOperation);if(idx>=0)sel.selectedIndex=idx}
  const modeSelect=document.querySelector('[name="mode"]');if(modeSelect)modeSelect.value=mode;
+ const operationSelect=document.querySelector('[name="operation"]');
+ if(existing&&operationSelect){operationSelect.disabled=true;const hidden=document.createElement("input");hidden.type="hidden";hidden.name="operation";hidden.value=selectedOperation+" · "+(data.purchases.find(x=>x.id===selectedOperation)?.supplier||"");operationSelect.parentNode.appendChild(hidden)}
 }
 function supplierDetail(id){
  const s=data.suppliers.find(x=>x.id===id);if(!s)return;
