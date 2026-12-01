@@ -65,3 +65,17 @@ test('el JavaScript completo de la demo conserva sintaxis válida',()=>{
  assert.ok(scripts.length>0);
  for(const source of scripts)new vm.Script(source);
 });
+
+test('cada renglon permite distribuir cantidades entre varios sectores',()=>{
+ assert.match(submit,/parts\[3\]\.split\(","\)/);
+ assert.match(submit,/allocations\.reduce\(\(sum,x\)=>sum\+x\.quantity,0\)-ordered/);
+ assert.match(submit,/allocations:\[\{sector:/);
+ assert.match(purchaseDetail,/a\.allocations/);
+});
+test('la distribución general de la operación sigue usando el circuito de imputaciones existente',()=>{
+ assert.match(purchaseDetail,/detailTab==="Imputaciones"/);
+ assert.match(purchaseDetail,/new-imputation/);
+ assert.match(html,/Por porcentajes/);
+ assert.match(html,/Por importes/);
+ assert.match(html,/Por cantidades/);
+});
