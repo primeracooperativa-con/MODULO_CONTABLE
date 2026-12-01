@@ -256,7 +256,20 @@ function newArticle(){
  modal("Proponer alta de artículo",'<div class="notice info">Alta local de demostración. En el sistema real se enviará al Maestro Central según permisos y reglas aprobadas.</div><div class="form-grid">'+field("Código interno / provisional","code","Ej. ART-0001")+field("Descripción","name","Nombre del artículo")+selectField("Unidad base","unit",["unidad","litro","kg","bolsa","rollo","caja","metro","par"])+selectField("Sector usuario principal","sector",sectors)+selectField("Estado","status",["Genérico provisional","Pendiente de homologación"])+'</div>',"Guardar propuesta","save-article");
 }
 function newSupplier(){
- modal("Alta provisional de proveedor",'<div class="notice info"><strong>Autonomía de Contabilidad (simulada)</strong>En el diseño aprobado, usuarios habilitados de Contabilidad podrán completar el alta ordinaria en el Maestro Central sin intervención del administrador general. Esta demo no modifica el maestro real.</div><div class="form-grid">'+field("Razón social","name","Razón social completa")+field("Nombre comercial","trade","Nombre comercial")+field("CUIT / identificador","tax","00-00000000-0")+field("Localidad","city","Localidad")+field("Condición fiscal","taxcondition","Según constancia")+field("Correo de contacto","email","correo@ejemplo.com","")+'</div>',"Crear proveedor provisional","save-supplier");
+ modal("Alta provisional de proveedor",'<div class="notice info"><strong>Alta provisional</strong>Permite registrar datos pendientes en la demo. La homologación y el alta en el Maestro Central requieren revisión y conexión autorizada.</div><div class="form-grid">'+field("Razón social","name","Razón social completa")+field("Nombre comercial","trade","Nombre comercial")+field("CUIT","tax","00-00000000-0")+field("Localidad","city","Localidad")+field("Condición fiscal","taxcondition","Según constancia")+field("Correo de contacto","email","correo@ejemplo.com","")+'</div>',"Crear proveedor provisional","save-supplier");
+}
+function normalizarCUIT(valor){return String(valor||"").replace(/\D/g,"")}
+function validarCUIT(valor){
+ const digits=normalizarCUIT(valor);
+ if(!/^\d{11}$/.test(digits))return false;
+ const weights=[5,4,3,2,7,6,5,4,3,2];
+ const sum=weights.reduce((total,weight,index)=>total+Number(digits[index])*weight,0);
+ const remainder=sum%11,check=11-remainder;
+ return (check===11?0:check===10?9:check)===Number(digits[10]);
+}
+function supplierHistory(s,action,detail){
+ if(!Array.isArray(s.history))s.history=[];
+ s.history.unshift({date:new Date().toISOString(),action,detail:detail||""});
 }
 function newService(){
  modal("Registrar servicio o gasto",'<div class="notice info">Los servicios y gastos no generan stock. El registro se vincula con su comprobante y su imputación.</div><div class="form-grid">'+field("Concepto","name","Ej. Flete de mercadería")+field("Proveedor","provider","Razón social")+field("Fecha","date","","2026-11-27","date")+field("Importe","amount","0,00")+selectField("Sector / destino inicial","sector",sectors)+selectField("Estado","status",["Pendiente de imputación","Revisado"])+'</div>',"Guardar registro","save-service");
@@ -282,7 +295,11 @@ function newImputation(operation,editId){
 }
 function supplierDetail(id){
  const s=data.suppliers.find(x=>x.id===id);if(!s)return;
- modal("Ficha de proveedor",'<div class="kv"><div><label>Razón social</label><strong>'+esc(s.name)+'</strong></div><div><label>CUIT</label><strong>'+esc(s.tax||"Pendiente")+'</strong></div><div><label>Estado</label><strong>'+esc(s.status)+'</strong></div></div><p class="small muted">En la demo, la acción de alta central es simulada y local.</p><div class="notice info">Usuario: Contabilidad Demo. La autorización real dependerá de permisos individuales delegados.</div><div class="actions">'+(s.status==="Provisional"?'<button type="button" class="btn primary" data-action="centralize-supplier" data-id="'+s.id+'">Completar datos y registrar en Maestro Central (simulado)</button>':'')+'</div>',"Cerrar","close-modal");
+ const history=Array.isArray(s.history)?s.history:[];
+ const canRequest=s.status==="Provisional"&&validarCUIT(s.tax);
+ const historyHtml=history.length?'<div class="list">'+history.map(h=>'<div class="list-row"><div class="grow"><strong>'+esc(h.action)+'</strong><span class="sub-text">'+esc(String(h.date||"").slice(0,10))+' · '+esc(h.detail||"")+'</span></div></div>').join("")+'</div>':empty("Sin movimientos","Todavía no hay cambios registrados.");
+ const action=canRequest?'<button type="button" class="btn primary" data-action="request-supplier-review" data-id="'+s.id+'">Solicitar homologación</button>':"";
+ modal("Ficha de proveedor",'<div class="kv"><div><label>Razón social</label><strong>'+esc(s.name)+'</strong></div><div><label>CUIT</label><strong>'+esc(s.tax||"Pendiente")+'</strong></div><div><label>Localidad</label><strong>'+esc(s.city||"Pendiente")+'</strong></div><div><label>Condición fiscal</label><strong>'+esc(s.taxcondition||"Pendiente")+'</strong></div><div><label>Correo</label><strong>'+esc(s.email||"Pendiente")+'</strong></div><div><label>Estado</label><strong>'+esc(s.status)+'</strong></div></div><div class="notice info">La solicitud queda registrada en esta demo. No se modifica ni se crea un proveedor en el Maestro Central.</div><div class="actions">'+action+'</div><h3>Historial</h3>'+historyHtml,"Cerrar","close-modal");
 }
 function suggestions(docId){
  const d=data.docs.find(x=>x.id===docId);if(!d)return;
@@ -311,8 +328,14 @@ function handleSubmit(form){
   save();closeModal();render();toast("Artículo propuesto en la demo.");return;
  }
  if(action==="save-supplier"){
-  const s={id:"PR-"+String(data.suppliers.length+1).padStart(3,"0"),name:v.name,trade:v.trade,tax:v.tax,city:v.city,status:"Provisional",docs:0,taxcondition:v.taxcondition,email:v.email};
-  data.suppliers.push(s);save();closeModal();render();toast("Proveedor provisional creado en la demo.");return;
+  const name=String(v.name||"").trim(),tax=normalizarCUIT(v.tax);
+  if(!name){toast("Ingresá la razón social.");return}
+  if(v.tax&&!validarCUIT(tax)){toast("El CUIT ingresado no supera la validación de dígito verificador.");return}
+  if(tax&&data.suppliers.some(x=>normalizarCUIT(x.tax)===tax)){toast("Ya existe un proveedor con ese CUIT. Revisá su ficha antes de crear otro.");return}
+  const next=Math.max(0,...data.suppliers.map(x=>Number(String(x.id||"").replace(/\D/g,""))||0))+1;
+  const supplier={id:"PR-"+String(next).padStart(3,"0"),name,trade:String(v.trade||"").trim(),tax,city:String(v.city||"").trim(),status:"Provisional",docs:0,taxcondition:String(v.taxcondition||"").trim(),email:String(v.email||"").trim(),history:[]};
+  supplierHistory(supplier,"Alta provisional","Proveedor creado en la demo contable.");
+  data.suppliers.push(supplier);save();closeModal();render();toast("Proveedor provisional creado.");return;
  }
  if(action==="save-service"){
   data.services.push({id:"SG-"+String(data.services.length+1).padStart(3,"0"),name:v.name,provider:v.provider,date:v.date,amount:Number(v.amount||0),sector:v.sector,status:v.status});
@@ -371,7 +394,16 @@ document.addEventListener("click",function(e){
  if(act==="suggest-link"){const x=data.purchases.find(x=>x.id===detailId);if(x){const d=data.docs.find(d=>d.id===x.docs[0]);if(d)suggestions(d.id);else toast("Esta operación no tiene comprobantes para sugerir.")}}
  if(act==="confirm-link"){const d=data.docs.find(x=>x.id===a.dataset.doc),p=data.purchases.find(x=>x.id===a.dataset.operation);if(d&&p){if(!p.docs.includes(d.id))p.docs.push(d.id);d.operation=p.id;d.status="Vinculado";p.history.unshift(date(new Date().toISOString().slice(0,10))+" · Documento "+d.id+" vinculado manualmente por usuario demo");save();closeModal();render();toast("Vínculo confirmado en la demo.")}}
  if(act==="supplier-detail")supplierDetail(a.dataset.id);
- if(act==="centralize-supplier"){const s=data.suppliers.find(x=>x.id===a.dataset.id);if(s){s.status="Alta central simulada";save();closeModal();render();toast("Alta central simulada. No se modificó ningún maestro real.")}}
+ if(act==="request-supplier-review"){
+  const supplier=data.suppliers.find(x=>x.id===a.dataset.id);
+  if(!supplier){toast("No se encontró el proveedor.");return}
+  if(supplier.status!=="Provisional"){toast("Solo se puede solicitar homologación desde un alta provisional.");return}
+  if(!validarCUIT(supplier.tax)){toast("Se necesita un CUIT válido para solicitar homologación.");return}
+  if(data.suppliers.some(x=>x.id!==supplier.id&&normalizarCUIT(x.tax)===normalizarCUIT(supplier.tax))){toast("Existe otro proveedor con el mismo CUIT.");return}
+  supplier.status="Pendiente de homologación";
+  supplierHistory(supplier,"Solicitud de homologación","Solicitud registrada localmente. Pendiente de revisión; sin alta en Maestro Central.");
+  save();closeModal();render();toast("Solicitud de homologación registrada como pendiente.");
+ }
  if(act==="back-purchases"){detailId=null;renderPurchases()}
  if(act==="close-modal")closeModal();
  if(act==="export-docs")exportCSV("docs");
