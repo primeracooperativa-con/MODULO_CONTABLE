@@ -175,7 +175,7 @@ function importReaderJSON(file){
    const oldTotal=duplicate.total==null||duplicate.total===""?null:Number(duplicate.total);
    const dateChanged=readerDateToISO(duplicate.date)!==record.date;
    const amountChanged=oldTotal!==record.total||
-    (oldTotal!==null&&String(duplicate.currency||"No determinada").trim().toUpperCase()!==String(record.currency).trim().toUpperCase());
+    String(duplicate.currency||"No determinada").trim().toUpperCase()!==String(record.currency).trim().toUpperCase();
    const needsRevalidation=(oldStatus==="Validado"||oldStatus==="Vinculado")&&(dateChanged||amountChanged);
    const keepStatus=!needsRevalidation&&(oldStatus==="Validado"||oldStatus==="Vinculado")?oldStatus:"Por revisar";
    const keepSector=(sector==="Pendiente de asignar"&&oldSector)?oldSector:sector;
