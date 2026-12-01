@@ -493,9 +493,9 @@ document.addEventListener("click",function(e){
    supplierHistory(supplier,"Homologación aprobada en demo","Decisión registrada por Contabilidad. No modifica el Maestro Central.");
    save();closeModal();render();toast("Proveedor homologado en la demo.");
   }else{
-   if(supplier.status==="Modificación pendiente de revisión"&&supplier.previousApproved)Object.assign(supplier,supplier.previousApproved);
-   supplier.status="Rechazado";supplier.previousApproved=null;
-   supplierHistory(supplier,"Solicitud rechazada en demo","Decisión registrada por Contabilidad. No modifica el Maestro Central.");
+   const wasModification=supplier.status==="Modificación pendiente de revisión"&&supplier.previousApproved;
+   if(wasModification){Object.assign(supplier,supplier.previousApproved);supplier.previousApproved=null;supplierHistory(supplier,"Modificación rechazada en demo","Se conservaron los datos previamente homologados.");}
+   else{supplier.status="Rechazado";supplier.previousApproved=null;supplierHistory(supplier,"Solicitud rechazada en demo","Decisión registrada por Contabilidad. No modifica el Maestro Central.");}
    save();closeModal();render();toast("Solicitud rechazada y registrada.");
   }
  }
@@ -507,9 +507,9 @@ document.addEventListener("click",function(e){
    articleHistory(article,"Homologación aprobada en demo","Decisión registrada por Contabilidad. No modifica el Maestro Central.");
    save();closeModal();render();toast("Artículo homologado en la demo.");
   }else{
-   if(article.status==="Modificación pendiente de revisión"&&article.previousApproved)Object.assign(article,article.previousApproved);
-   article.status="Rechazado";article.previousApproved=null;
-   articleHistory(article,"Solicitud rechazada en demo","Decisión registrada por Contabilidad.");
+   const wasModification=article.status==="Modificación pendiente de revisión"&&article.previousApproved;
+   if(wasModification){Object.assign(article,article.previousApproved);article.previousApproved=null;articleHistory(article,"Modificación rechazada en demo","Se conservaron los datos previamente homologados.");}
+   else{article.status="Rechazado";article.previousApproved=null;articleHistory(article,"Solicitud rechazada en demo","Decisión registrada por Contabilidad.");}
    save();closeModal();render();toast("Solicitud de artículo rechazada.");
   }
  }
