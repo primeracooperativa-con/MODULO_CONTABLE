@@ -209,19 +209,24 @@ function renderDocs(){
  jsonInput.addEventListener("change",e=>{const file=e.target.files&&e.target.files[0];if(file)importReaderJSON(file);e.target.value=""});
 }
 function renderArticles(){
- const rows=data.articles.map(a=>'<tr><td><span class="main-text">'+esc(a.code)+'</span></td><td>'+esc(a.name)+'</td><td>'+esc(a.unit)+'</td><td>'+a.sectors.map(esc).join(" / ")+'</td><td>'+tag(a.status)+'</td><td>'+(a.price?money(a.price):"—")+'</td></tr>').join("");
- const body='<div class="notice info"><strong>Vista contable del maestro</strong>Las altas definitivas deben registrarse en el Maestro Central autorizado. Esta demo usa datos locales ficticios y no modifica el catálogo de Insumos ni el stock.</div><div class="toolbar"><div class="search"><input id="article-search" placeholder="Buscar por código, descripción o sector..."></div><select id="article-state"><option value="">Todos los estados</option><option>Identificado</option><option>Genérico provisional</option><option>Pendiente de homologación</option></select></div><div class="card">'+table(["Código","Descripción","Unidad base","Sectores usuarios","Estado","Último precio de referencia"],rows)+'</div>';
- pageShell("Artículos","Identificación de productos, códigos de proveedor, unidades, sectores usuarios e historial de precios.",btn("＋ Proponer artículo","new-article","primary"),body);
+ const rows=data.articles.map(a=>'<tr><td><span class="main-text">'+esc(a.code)+'</span><span class="sub-text">'+esc(a.id)+'</span></td><td>'+esc(a.name)+'</td><td>'+esc(a.unit)+'</td><td>'+esc((a.sectors||[]).join(" / "))+'</td><td>'+esc((a.presentations||[]).length)+' presentación(es)</td><td>'+tag(a.status)+'</td><td><button class="link-btn" data-action="article-detail" data-id="'+a.id+'">Ver / editar</button></td></tr>').join('');
+ const body='<div class="notice info"><strong>Maestro de artículos de Contabilidad</strong>Se pueden crear artículos provisionales y solicitar su homologación. Las presentaciones expresan equivalencias respecto de la unidad base; no actualizan stock.</div><div class="toolbar"><div class="search"><input id="article-search" placeholder="Buscar código, descripción, proveedor o sector..."></div><select id="article-state"><option value="">Todos los estados</option><option>Identificado</option><option>Genérico provisional</option><option>Pendiente de homologación</option><option>Homologado en demo</option><option>Rechazado</option><option>Modificación pendiente de revisión</option></select></div><div class="card">'+table(["Código","Descripción","Unidad base","Sectores usuarios","Presentaciones","Estado","Ficha"],rows)+'</div>';
+ pageShell("Artículos","Identificación, unidades, presentaciones, códigos por proveedor y homologación demostrativa.",btn("＋ Crear artículo provisional","new-article","primary"),body);
  const q=document.getElementById("article-search"),f=document.getElementById("article-state");
- function filter(){document.querySelectorAll("#content tbody tr").forEach((tr,i)=>{const a=data.articles[i];tr.style.display=(!q.value||(a.code+" "+a.name+" "+a.sectors.join(" ")).toLowerCase().includes(q.value.toLowerCase()))&&(!f.value||a.status===f.value)?"":"none"})}
+ function filter(){document.querySelectorAll("#content tbody tr").forEach((tr,i)=>{const a=data.articles[i];tr.style.display=(!q.value||(a.code+" "+a.name+" "+(a.sectors||[]).join(" ")+" "+(a.supplierCodes||[]).map(x=>x.code).join(" ")).toLowerCase().includes(q.value.toLowerCase()))&&(!f.value||a.status===f.value)?"":"none"})}
  q.addEventListener("input",filter);f.addEventListener("change",filter);
 }
+
 function renderSuppliers(){
- const rows=data.suppliers.map(s=>'<tr><td><span class="main-text">'+esc(s.name)+'</span><span class="sub-text">'+esc(s.trade||"")+'</span></td><td>'+esc(s.tax||"Pendiente")+'</td><td>'+esc(s.city||"—")+'</td><td>'+s.docs+'</td><td>'+tag(s.status)+'</td><td><button class="link-btn" data-action="supplier-detail" data-id="'+s.id+'">Ver ficha</button></td></tr>').join("");
- const body='<div class="notice"><strong>Autonomía de Contabilidad</strong>En el diseño funcional, los usuarios habilitados de Contabilidad podrán crear proveedores provisionales y completar el alta ordinaria en el Maestro Central mediante permisos delegados, sin intervención del administrador general. En esta demo la acción es simulada y local.</div><div class="toolbar"><div class="search"><input id="supplier-search" placeholder="Buscar razón social, CUIT o nombre comercial..."></div></div><div class="card">'+table(["Razón social / nombre comercial","CUIT","Localidad","Documentos","Estado","Ficha"],rows)+'</div>';
- pageShell("Proveedores","Consulta, identificación y alta provisional de proveedores.",btn("＋ Alta provisional","new-supplier","primary"),body);
- const q=document.getElementById("supplier-search");q.addEventListener("input",()=>document.querySelectorAll("#content tbody tr").forEach((tr,i)=>{const s=data.suppliers[i];tr.style.display=(s.name+" "+s.tax+" "+s.trade).toLowerCase().includes(q.value.toLowerCase())?"":"none"}));
+ const rows=data.suppliers.map(s=>'<tr><td><span class="main-text">'+esc(s.name)+'</span><span class="sub-text">'+esc(s.trade||'')+'</span></td><td>'+esc(s.tax||'Pendiente')+'</td><td>'+esc(s.city||'—')+'</td><td>'+supplierDocumentCount(s)+'</td><td>'+tag(s.status)+'</td><td><button class="link-btn" data-action="supplier-detail" data-id="'+s.id+'">Ver / editar</button></td></tr>').join('');
+ const body='<div class="notice"><strong>Gestión de proveedores de Contabilidad</strong>Las altas y decisiones de homologación se registran localmente en esta demo. No crean ni modifican proveedores en el Maestro Central.</div><div class="toolbar"><div class="search"><input id="supplier-search" placeholder="Buscar razón social, CUIT o nombre comercial..."></div><select id="supplier-state"><option value="">Todos los estados</option><option>Provisional</option><option>Pendiente de homologación</option><option>Homologado en demo</option><option>Rechazado</option><option>Modificación pendiente de revisión</option><option>Identificado</option></select></div><div class="card">'+table(["Razón social / nombre comercial","CUIT","Localidad","Documentos","Estado","Ficha"],rows)+'</div>';
+ pageShell("Proveedores","Altas provisionales, documentación, solicitudes y decisiones de homologación demostrativa.",btn("＋ Alta provisional","new-supplier","primary"),body);
+ const q=document.getElementById("supplier-search"),f=document.getElementById("supplier-state");
+ function filter(){document.querySelectorAll("#content tbody tr").forEach((tr,i)=>{const x=data.suppliers[i];tr.style.display=(!q.value||(x.name+" "+x.tax+" "+x.trade).toLowerCase().includes(q.value.toLowerCase()))&&(!f.value||x.status===f.value)?"":"none"})}
+ q.addEventListener("input",filter);f.addEventListener("change",filter);
 }
+function supplierDocumentCount(s){return (Array.isArray(s.documents)?s.documents:[]).filter(d=>d.reference||d.fileName).length}
+
 function renderServices(){
  const rows=data.services.map(s=>'<tr><td><span class="main-text">'+esc(s.name)+'</span><span class="sub-text">'+s.id+'</span></td><td>'+esc(s.provider)+'</td><td>'+date(s.date)+'</td><td>'+esc(s.sector)+'</td><td>'+money(s.amount)+'</td><td>'+tag(s.status)+'</td></tr>').join("");
  const body='<div class="notice info"><strong>Sección independiente de Artículos</strong>Servicios y gastos no generan existencias ni movimientos de stock. Comparten proveedor, comprobantes e imputaciones.</div><div class="card">'+table(["Concepto","Proveedor","Fecha","Sector","Importe","Estado"],rows)+'</div>';
@@ -252,12 +257,46 @@ function newDoc(){
 function newPurchase(){
  modal("Nueva operación documental",'<div class="notice info">Crea una referencia documental de demostración. No crea orden de compra ni movimiento de stock.</div><div class="form-grid">'+field("Proveedor","supplier","Proveedor")+field("Fecha","date","","2026-11-27","date")+field("Descripción","description","Motivo o referencia")+selectField("Sector principal","sector",sectors)+'</div>',"Crear operación","save-purchase");
 }
-function newArticle(){
- modal("Proponer alta de artículo",'<div class="notice info">Alta local de demostración. En el sistema real se enviará al Maestro Central según permisos y reglas aprobadas.</div><div class="form-grid">'+field("Código interno / provisional","code","Ej. ART-0001")+field("Descripción","name","Nombre del artículo")+selectField("Unidad base","unit",["unidad","litro","kg","bolsa","rollo","caja","metro","par"])+selectField("Sector usuario principal","sector",sectors)+selectField("Estado","status",["Genérico provisional","Pendiente de homologación"])+'</div>',"Guardar propuesta","save-article");
+function newArticle(editId){
+ const existing=editId?data.articles.find(x=>x.id===editId):null;
+ if(editId&&!existing){toast("No se encontró el artículo.");return}
+ const sectorsValue=(existing?.sectors||[]).join(", ");
+ const presentationValue=(existing?.presentations||[]).map(x=>x.name+"="+x.factor+" "+(existing.unit||"unidad")).join(", ");
+ const codesValue=(existing?.supplierCodes||[]).map(x=>x.supplier+"|"+x.code).join(", ");
+ modal(existing?"Editar artículo "+existing.id:"Crear artículo provisional",'<div class="notice info">Unidad base y presentaciones: cada equivalencia indica cuántas unidades base contiene una presentación. Ejemplo: Caja=12, Pack=6. No se generan movimientos de stock.</div><div class="form-grid">'+field("Código interno","code","Código",existing?.code||"")+field("Descripción","name","Descripción del artículo",existing?.name||"")+selectField("Unidad base","unit",["unidad","litro","mililitro","kg","gramo","tonelada","bolsa","rollo","caja","metro","par","servicio"])+field("Sectores usuarios (separados por coma)","sectors","Empaque, Frigorífico",sectorsValue)+field("Presentaciones y equivalencias (separadas por coma)","presentations","Caja=12, Pack=6",presentationValue)+field("Códigos por proveedor (Proveedor|Código, separados por coma)","supplierCodes","Proveedor|Código",codesValue)+'</div>',existing?"Guardar cambios":"Crear artículo provisional",existing?"update-article":"save-article");
+ const unit=document.querySelector('[name="unit"]');if(unit&&existing)unit.value=existing.unit;
 }
-function newSupplier(){
- modal("Alta provisional de proveedor",'<div class="notice info"><strong>Alta provisional</strong>Permite registrar datos pendientes en la demo. La homologación y el alta en el Maestro Central requieren revisión y conexión autorizada.</div><div class="form-grid">'+field("Razón social","name","Razón social completa")+field("Nombre comercial","trade","Nombre comercial")+field("CUIT","tax","00-00000000-0")+field("Localidad","city","Localidad")+field("Condición fiscal","taxcondition","Según constancia")+field("Correo de contacto","email","correo@ejemplo.com","")+'</div>',"Crear proveedor provisional","save-supplier");
+function parsePresentations(raw,unit){
+ const result=[];
+ for(const part of String(raw||"").split(",").map(x=>x.trim()).filter(Boolean)){
+  const match=part.match(/^(.+?)\s*=\s*(\d+(?:[.,]\d+)?)$/);
+  if(!match)throw new Error("Formato de presentación inválido: "+part+". Usá Nombre=factor, por ejemplo Caja=12.");
+  const factor=Number(match[2].replace(",","."));
+  if(!Number.isFinite(factor)||factor<=0)throw new Error("La equivalencia debe ser mayor que cero.");
+  result.push({name:match[1].trim(),factor,unit});
+ }
+ if(new Set(result.map(x=>x.name.toLowerCase())).size!==result.length)throw new Error("No repitas nombres de presentaciones.");
+ return result;
 }
+function articleHistory(a,action,detail){if(!Array.isArray(a.history))a.history=[];a.history.unshift({date:new Date().toISOString(),action,detail:detail||""})}
+function articleDetail(id){
+ const a=data.articles.find(x=>x.id===id);if(!a)return;
+ const history=(a.history||[]).map(h=>'<div class="list-row"><div class="grow"><strong>'+esc(h.action)+'</strong><span class="sub-text">'+esc(String(h.date||"").slice(0,10))+' · '+esc(h.detail||"")+'</span></div></div>').join("");
+ const presentations=(a.presentations||[]).map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+p.factor+' '+esc(a.unit)+'</td></tr>').join("");
+ const codes=(a.supplierCodes||[]).map(p=>'<tr><td>'+esc(p.supplier)+'</td><td>'+esc(p.code)+'</td></tr>').join("");
+ const buttons=a.status==="Genérico provisional"||a.status==="Provisional"||a.status==="Identificado"?'<button class="btn primary" data-action="request-article-review" data-id="'+a.id+'">Solicitar homologación</button>':a.status==="Pendiente de homologación"?'<button class="btn primary" data-action="approve-article" data-id="'+a.id+'">Aprobar en demo</button><button class="btn" data-action="reject-article" data-id="'+a.id+'">Rechazar</button>':'';
+ modal("Ficha de artículo",'<div class="kv"><div><label>Descripción</label><strong>'+esc(a.name)+'</strong></div><div><label>Código</label><strong>'+esc(a.code)+'</strong></div><div><label>Unidad base</label><strong>'+esc(a.unit)+'</strong></div><div><label>Estado</label><strong>'+esc(a.status)+'</strong></div><div><label>Sectores</label><strong>'+esc((a.sectors||[]).join(", "))+'</strong></div></div><div class="actions"><button class="btn" data-action="edit-article" data-id="'+a.id+'">Editar</button>'+buttons+'</div><h3>Presentaciones</h3>'+table(["Presentación","Equivalencia en unidad base"],presentations)+'<h3>Códigos de proveedor</h3>'+table(["Proveedor","Código"],codes)+'<h3>Historial</h3><div class="list">'+history+'</div><p class="hint">Las decisiones son locales a la demo y no actualizan el Maestro Central.</p>',"Cerrar","close-modal");
+}
+
+function newSupplier(editId){
+ const existing=editId?data.suppliers.find(x=>x.id===editId):null;
+ if(editId&&!existing){toast("No se encontró el proveedor.");return}
+ const docs=existing?.documents||[];
+ const docValue=type=>docs.find(x=>x.type===type)||{};
+ const makeDoc=(type,label)=>field(label+" · referencia o nombre de archivo",type+"Ref","Referencia / archivo",docValue(type).reference||docValue(type).fileName||"");
+ modal(existing?"Editar proveedor "+existing.id:"Alta provisional de proveedor",'<div class="notice info">El CUIT es opcional en el alta provisional. Para solicitar homologación debe ser válido. Los documentos se registran como referencias locales; no se suben a un servidor.</div><div class="form-grid">'+field("Razón social","name","Razón social completa",existing?.name||"")+field("Nombre comercial","trade","Nombre comercial",existing?.trade||"")+field("CUIT","tax","00-00000000-0",existing?.tax||"")+field("Localidad","city","Localidad",existing?.city||"")+field("Condición fiscal","taxcondition","Según constancia",existing?.taxcondition||"")+field("Correo de contacto","email","correo@ejemplo.com",existing?.email||"")+makeDoc("cuit","Constancia CUIT / ARCA")+makeDoc("iibb","Ingresos Brutos")+makeDoc("bank","CBU / constancia bancaria")+'</div>',existing?"Guardar cambios":"Crear proveedor provisional",existing?"update-supplier":"save-supplier");
+}
+
 function normalizarCUIT(valor){return String(valor||"").replace(/\D/g,"")}
 function validarCUIT(valor){
  const digits=normalizarCUIT(valor);
@@ -295,12 +334,15 @@ function newImputation(operation,editId){
 }
 function supplierDetail(id){
  const s=data.suppliers.find(x=>x.id===id);if(!s)return;
- const history=Array.isArray(s.history)?s.history:[];
- const canRequest=s.status==="Provisional"&&validarCUIT(s.tax);
- const historyHtml=history.length?'<div class="list">'+history.map(h=>'<div class="list-row"><div class="grow"><strong>'+esc(h.action)+'</strong><span class="sub-text">'+esc(String(h.date||"").slice(0,10))+' · '+esc(h.detail||"")+'</span></div></div>').join("")+'</div>':empty("Sin movimientos","Todavía no hay cambios registrados.");
- const action=canRequest?'<button type="button" class="btn primary" data-action="request-supplier-review" data-id="'+s.id+'">Solicitar homologación</button>':"";
- modal("Ficha de proveedor",'<div class="kv"><div><label>Razón social</label><strong>'+esc(s.name)+'</strong></div><div><label>CUIT</label><strong>'+esc(s.tax||"Pendiente")+'</strong></div><div><label>Localidad</label><strong>'+esc(s.city||"Pendiente")+'</strong></div><div><label>Condición fiscal</label><strong>'+esc(s.taxcondition||"Pendiente")+'</strong></div><div><label>Correo</label><strong>'+esc(s.email||"Pendiente")+'</strong></div><div><label>Estado</label><strong>'+esc(s.status)+'</strong></div></div><div class="notice info">La solicitud queda registrada en esta demo. No se modifica ni se crea un proveedor en el Maestro Central.</div><div class="actions">'+action+'</div><h3>Historial</h3>'+historyHtml,"Cerrar","close-modal");
+ const history=(s.history||[]).map(h=>'<div class="list-row"><div class="grow"><strong>'+esc(h.action)+'</strong><span class="sub-text">'+esc(String(h.date||"").slice(0,10))+' · '+esc(h.detail||"")+'</span></div></div>').join("");
+ const docs=["cuit","iibb","bank"].map(type=>{const d=(s.documents||[]).find(x=>x.type===type)||{};const names={cuit:"Constancia CUIT / ARCA",iibb:"Ingresos Brutos",bank:"CBU / constancia bancaria"};return '<tr><td>'+names[type]+'</td><td>'+esc(d.reference||d.fileName||"Pendiente")+'</td><td>'+esc(d.status||"No informado")+'</td></tr>'}).join("");
+ const canRequest=(s.status==="Provisional"||s.status==="Rechazado")&&validarCUIT(s.tax);
+ const review=s.status==="Pendiente de homologación"?'<div class="actions"><button class="btn primary" data-action="approve-supplier" data-id="'+s.id+'">Aprobar en demo</button><button class="btn" data-action="reject-supplier" data-id="'+s.id+'">Rechazar solicitud</button></div>':"";
+ const action=canRequest?'<button class="btn primary" data-action="request-supplier-review" data-id="'+s.id+'">Solicitar homologación</button>':"";
+ const edit=s.status==="Homologado en demo"?'<button class="btn" data-action="edit-supplier" data-id="'+s.id+'">Solicitar modificación</button>':'<button class="btn" data-action="edit-supplier" data-id="'+s.id+'">Editar datos</button>';
+ modal("Ficha de proveedor",'<div class="kv"><div><label>Razón social</label><strong>'+esc(s.name)+'</strong></div><div><label>CUIT</label><strong>'+esc(s.tax||"Pendiente")+'</strong></div><div><label>Localidad</label><strong>'+esc(s.city||"Pendiente")+'</strong></div><div><label>Condición fiscal</label><strong>'+esc(s.taxcondition||"Pendiente")+'</strong></div><div><label>Correo</label><strong>'+esc(s.email||"Pendiente")+'</strong></div><div><label>Estado</label><strong>'+esc(s.status)+'</strong></div></div><div class="actions">'+edit+action+review+'</div><h3>Documentación</h3>'+table(["Documento","Referencia","Estado"],docs)+'<h3>Historial</h3><div class="list">'+history+'</div><p class="hint">La aprobación es una decisión demostrativa de Contabilidad. No crea ni modifica registros del Maestro Central.</p>',"Cerrar","close-modal");
 }
+
 function suggestions(docId){
  const d=data.docs.find(x=>x.id===docId);if(!d)return;
  const candidates=data.purchases.filter(p=>p.supplier===d.supplier&&p.id!==d.operation);
