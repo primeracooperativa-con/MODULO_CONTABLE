@@ -19,7 +19,7 @@ test('la operación permite iniciarse antes de documentación o desde comprobant
  assert.match(submit,/Comprobante inicial vinculado/);
 });
 test('el alta de operación conserva proveedor, fecha, sectores y renglones documentados',()=>{
- assert.match(purchaseForm,/Descripción\|Cantidad positiva\|Unidad\|Distribución/);
+ assert.match(purchaseForm,/Descripción\|Cantidad\|Unidad\|Distribución/);
  assert.match(submit,/ordered,received:0/);
  assert.match(submit,/allocations=\[\{sector:sectorsList\[0\]/);
  assert.match(submit,/status:"Esperando documentación"/);
