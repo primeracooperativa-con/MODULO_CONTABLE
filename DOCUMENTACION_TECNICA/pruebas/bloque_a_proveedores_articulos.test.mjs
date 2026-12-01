@@ -17,7 +17,7 @@ test('CUIT puede quedar vacio en alta provisional, pero si se informa se valida'
  assert.match(supplierForm,/CUIT/);
 });
 test('la ficha incluye referencias de CUIT, Ingresos Brutos y CBU',()=>{
- for(const x of ['cuitRef','iibbRef','bankRef'])assert.ok(supplierForm.includes(x));
+ assert.match(supplierForm,/makeDoc\("cuit"/);assert.match(supplierForm,/makeDoc\("iibb"/);assert.match(supplierForm,/makeDoc\("bank"/);
  assert.match(supplierDetail,/Constancia CUIT \/ ARCA/);
  assert.match(supplierDetail,/Ingresos Brutos/);
  assert.match(supplierDetail,/CBU \/ constancia bancaria/);
@@ -25,7 +25,7 @@ test('la ficha incluye referencias de CUIT, Ingresos Brutos y CBU',()=>{
 test('proveedor puede editarse y la homologacion requiere CUIT valido',()=>{
  assert.match(supplierDetail,/data-action="edit-supplier"/);
  assert.match(supplierDetail,/validarCUIT\(s\.tax\)/);
- assert.match(actions,/supplier\.status!=="Provisional"/);
+ assert.match(actions,/!\["Provisional","Rechazado"\]\.includes\(supplier\.status\)/);
  assert.match(actions,/Pendiente de homologación/);
 });
 test('Contabilidad puede aprobar o rechazar solicitudes en la demo',()=>{
