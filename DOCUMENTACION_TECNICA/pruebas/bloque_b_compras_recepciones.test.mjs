@@ -6,7 +6,8 @@ import vm from 'node:vm';
 const html=await fs.readFile(new URL('../../VERSION_ACTUAL/DEMO_CONTABLE_V0.2/index.html',import.meta.url),'utf8');
 const between=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);assert.ok(i>=0&&j>i,'No se encuentra '+a);return html.slice(i,j)};
 const purchaseForm=between('function newPurchase(sourceDocId){','function newReceipt(operationId){');
-const receiptForm=between('function newReceipt(operationId){','function newArticle(editId){');
+const receiptForm=between('function newReceipt(operationId){','function newPurchaseItem(operationId){');
+const purchaseItemForm=between('function newPurchaseItem(operationId){','function newReceipt(operationId){');
 const purchaseDetail=between('function renderPurchaseDetail(){','function newDoc(){');
 const submit=between('function handleSubmit(form){','function closeModal(){');
 const actions=html.slice(html.indexOf('if(act==="new-receipt")'),html.indexOf('if(act==="back-purchases")'));
@@ -78,4 +79,15 @@ test('la distribución general de la operación sigue usando el circuito de impu
  assert.match(html,/Por porcentajes/);
  assert.match(html,/Por importes/);
  assert.match(html,/Por cantidades/);
+});
+
+test('una operación creada sin renglones puede completarse después con artículos y sectores',()=>{
+ assert.match(purchaseDetail,/add-purchase-item/);
+ assert.match(purchaseItemForm,/Distribución sectorial/);
+ assert.match(submit,/if\(action==="save-purchase-item"\)/);
+ assert.match(submit,/op\.items\.push/);
+});
+test('se puede registrar un faltante total sin declarar unidades recibidas',()=>{
+ assert.match(submit,/quantity===0&&condition!=="Faltante"/);
+ assert.match(submit,/Describí la diferencia y la acción inmediata/);
 });
