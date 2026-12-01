@@ -19,7 +19,7 @@ test('la operación permite iniciarse antes de documentación o desde comprobant
  assert.match(submit,/Comprobante inicial vinculado/);
 });
 test('el alta de operación conserva proveedor, fecha, sectores y renglones documentados',()=>{
- assert.match(submit,/Descripción\|Cantidad positiva\|Unidad\|Sector/);
+ assert.match(submit,/Descripción\|Cantidad positiva\|Unidad\|Distribución/);
  assert.match(submit,/ordered,received:0/);
  assert.match(submit,/allocations=\[\{sector:sectorsList\[0\]/);
  assert.match(submit,/status:"Esperando documentación"/);
@@ -69,7 +69,7 @@ test('el JavaScript completo de la demo conserva sintaxis válida',()=>{
 test('cada renglon permite distribuir cantidades entre varios sectores',()=>{
  assert.match(submit,/parts\[3\]\.split\(","\)/);
  assert.match(submit,/allocations\.reduce\(\(sum,x\)=>sum\+x\.quantity,0\)-ordered/);
- assert.match(submit,/allocations:\[\{sector:/);
+ assert.match(submit,/allocations=\[\{sector:sectorsList\[0\]/);
  assert.match(purchaseDetail,/a\.allocations/);
 });
 test('la distribución general de la operación sigue usando el circuito de imputaciones existente',()=>{
