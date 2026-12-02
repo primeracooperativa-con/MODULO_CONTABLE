@@ -505,17 +505,8 @@ function handleSubmit(form){
   save();closeModal();renderPurchaseDetail();toast("Renglón agregado a la operación.");return;
  }
  if(action==="save-receipt"){
-  const op=data.purchases.find(x=>x.id===v.operationId);if(!op){toast("No se encontró la operación.");return}
-  const itemIndex=Number(v.itemIndex),item=op.items?.[itemIndex],quantity=Number(v.quantity),condition=v.condition||"Conforme";
-  if(!item||!Number.isFinite(quantity)||quantity<0||(quantity===0&&condition!=="Faltante")||!v.date||!String(v.reportedBy||"").trim()){toast("Completá artículo, cantidad recibida válida, fecha y responsable.");return}
-  const ordered=Number(item.ordered||0),received=Number(item.received||0);
-  if(received+quantity>ordered&&!["Sobrante","Mixto / requiere observación"].includes(condition)){toast("La cantidad supera lo documentado. Elegí Sobrante o Mixto y explicá la diferencia.");return}
-  if(["Faltante","Sobrante","Dañado","Mixto / requiere observación"].includes(condition)&&!String(v.notes||"").trim()){toast("Describí la diferencia y la acción inmediata.");return}
-  op.receipts=Array.isArray(op.receipts)?op.receipts:[];
-  const next=Math.max(0,...op.receipts.map(x=>Number(String(x.id||"").replace(/\D/g,""))||0))+1;
-  const receipt={id:"RC-"+String(next).padStart(4,"0"),itemIndex,quantity,condition,date:v.date,reportedBy:String(v.reportedBy).trim(),notes:String(v.notes||"").trim(),status:"Informada",reviewedBy:"",reviewDate:""};
-  op.receipts.push(receipt);op.receipt="Recepción informada";
-  op.history=Array.isArray(op.history)?op.history:[];op.history.unshift({date:new Date().toISOString(),action:"Recepción informada",detail:receipt.id+" · "+item.name+" · "+quantity+" "+item.unit});
+  const result=Core.registerReceipt(data,v.operationId,{itemIndex:v.itemIndex,quantity:v.quantity,condition:v.condition,date:v.date,reportedBy:v.reportedBy,notes:v.notes},new Date().toISOString());
+  if(!result.ok){toast(result.error);return}
   save();closeModal();render();toast("Recepción informada. Pendiente de revisión de Contabilidad.");return;
  }
  if(action==="save-article"||action==="update-article"){
@@ -614,38 +605,17 @@ function handleSubmit(form){
   save();closeModal();editingServiceId=null;render();toast("Servicio/gasto guardado. Pendiente de revisión contable.");return;
  }
  if(action==="save-imputation"||action==="update-imputation"){
-  const mode=v.mode,total=Number(v.total),qty=Number(v.quantity);
-  if(!["Por porcentajes","Por importes","Por cantidades"].includes(mode)){toast("Seleccioná una modalidad válida.");return}
-  if(!Number.isFinite(total)||total<0||!Number.isFinite(qty)||qty<0){toast("La base debe ser numérica y no negativa.");return}
   const operationId=String(v.operation||"").split(" · ")[0],serviceId=String(v.serviceId||"").split(" · ")[0];
-  if(!operationId&&!serviceId){toast("Vinculá la imputación a una operación o a un servicio/gasto.");return}
-  if(operationId&&!data.purchases.some(x=>x.id===operationId)){toast("La operación seleccionada no existe.");return}
-  if(serviceId&&!data.services.some(x=>x.id===serviceId)){toast("El servicio/gasto seleccionado no existe.");return}
-  let rows=[];
-  try{
-   rows=String(v.allocations||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map((line,index)=>{
-    const p=line.split("|").map(x=>x.trim());
-    if(p.length<5||!p[0])throw new Error("Línea "+(index+1)+": Sector|Cuenta|Centro|Valor|Cantidad.");
-    const value=Number(p[3]),quantity=Number(p[4]);
-    if(!Number.isFinite(value)||value<0||!Number.isFinite(quantity)||quantity<0)throw new Error("Valores inválidos en la línea "+(index+1)+".");
-    if(p[1]&&!data.accounts.some(x=>x.code===p[1]))throw new Error("La cuenta "+p[1]+" no existe en el catálogo provisional.");
-    if(p[2]&&!data.costCenters.some(x=>x.code===p[2]))throw new Error("El centro "+p[2]+" no existe en el catálogo provisional.");
-    return {sector:p[0],accountCode:p[1],costCenterCode:p[2],value,quantity};
-   });
-  }catch(error){toast(error.message);return}
-  if(!rows.length){toast("Ingresá al menos una distribución.");return}
-  const sum=rows.reduce((n,x)=>n+x.value,0),target=mode==="Por porcentajes"?100:mode==="Por importes"?total:qty;
-  if(target<=0||Math.abs(sum-target)>.01){toast("La distribución suma "+sum+" y debe coincidir con "+target+".");return}
-  rows=rows.map(x=>({...x,percent:mode==="Por porcentajes"?x.value:mode==="Por importes"?(total?x.value/total*100:0):(qty?x.value/qty*100:0),amount:mode==="Por importes"?x.value:total*(mode==="Por porcentajes"?x.value/100:(qty?x.value/qty:0))}));
-  if(action==="update-imputation"){
-   const existing=data.imputations.find(x=>x.id===editingImputationId);if(!existing){toast("No se encontró la imputación.");return}
-   const history=Array.isArray(existing.history)?existing.history:[];history.push({date:new Date().toISOString(),action:"Distribución modificada",previousMode:existing.mode,previousTotal:existing.total});
-   Object.assign(existing,{mode,total,quantityBase:qty,rows,serviceId:serviceId||existing.serviceId||"",operation:operationId||existing.operation||"",status:"Pendiente de revisión",history});
-   save();closeModal();editingImputationId=null;render();toast("Imputación actualizada y enviada a revisión.");return;
-  }
-  const nextId="IM-"+String(Math.max(0,...data.imputations.map(x=>Number(String(x.id||"").replace(/\D/g,""))||0))+1).padStart(3,"0");
-  data.imputations.push({id:nextId,operation:operationId,serviceId,concept:serviceId?"Imputación de servicio/gasto":"Distribución de operación",mode,total,quantityBase:qty,rows,status:"Pendiente de revisión",history:[{date:new Date().toISOString(),action:"Imputación creada"}]});
-  save();closeModal();render();toast("Imputación guardada como pendiente de revisión.");return;
+  const allocations=String(v.allocations||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map((line,index)=>{
+   const p=line.split("|").map(x=>x.trim());
+   if(p.length<5)throw new Error("Línea "+(index+1)+": Sector|Cuenta|Centro|Valor|Cantidad.");
+   return {sector:p[0],accountCode:p[1],costCenterCode:p[2],value:p[3],quantity:p[4]};
+  });
+  let result;
+  try{result=Core.createImputation(data,{mode:v.mode,total:v.total,quantity:v.quantity,operationId,serviceId,allocations,existingId:action==="update-imputation"?editingImputationId:""},new Date().toISOString())}
+  catch(error){toast(error.message);return}
+  if(!result.ok){toast(result.error);return}
+  save();closeModal();editingImputationId=null;render();toast(result.updated?"Imputación actualizada y enviada a revisión.":"Imputación guardada como pendiente de revisión.");return;
  }
 }
 function closeModal(){document.getElementById("modal-root").innerHTML=""}
@@ -667,6 +637,9 @@ document.addEventListener("click",function(e){
  const act=a.dataset.action;
  if(act==="go-compras")go("compras");
  if(act==="go-docs")go("comprobantes");
+ if(act==="go-audit")go("auditoria");
+ if(act==="go-integrity")go("integridad");
+ if(act==="open-alert")openAlert(a.dataset.entity,a.dataset.id);
  if(act==="new-doc")newDoc();
  if(act==="new-purchase")newPurchase();
  if(act==="new-article")newArticle();
@@ -676,7 +649,7 @@ document.addEventListener("click",function(e){
  if(act==="service-detail")serviceDetail(a.dataset.id);
  if(act==="edit-service"){const x=data.services.find(z=>z.id===a.dataset.id);if(x)newService(x.id)}
  if(act==="new-imputation-service"){const x=data.services.find(z=>z.id===a.dataset.id);if(x)newImputation(null,null,x.id)}
- if(act==="approve-imputation"){const m=data.imputations.find(x=>x.id===a.dataset.id);if(!m||m.status!=="Pendiente de revisión"){toast("La imputación no está pendiente de revisión.");return}m.status="Aprobada en demo";m.history=Array.isArray(m.history)?m.history:[];m.history.unshift({date:new Date().toISOString(),action:"Aprobada por Contabilidad en demo"});if(m.serviceId){const x=data.services.find(z=>z.id===m.serviceId);if(x){x.status="Aprobado en demo";addServiceHistory(x,"Imputación aprobada","Imputación "+m.id+" aprobada en la demo.")}}save();render();toast("Imputación aprobada en la demo.");}
+ if(act==="approve-imputation"||act==="return-imputation"){const result=Core.applyImputationDecision(data,a.dataset.id,act==="approve-imputation"?"approve":"return",new Date().toISOString());if(!result.ok){toast(result.error);return}save();render();toast(act==="approve-imputation"?"Imputación aprobada en la demo.":"Imputación devuelta para corrección.");}
  if(act==="approve-service"){
   const x=data.services.find(z=>z.id===a.dataset.id);if(!x)return;
   if(!x.docId&&!String(x.justification||"").trim()){toast("No se puede aprobar: falta comprobante o justificación.");return}
@@ -750,20 +723,8 @@ document.addEventListener("click",function(e){
  if(act==="new-receipt")newReceipt(detailId);
  if(act==="create-operation-from-doc"){const d=data.docs.find(x=>x.id===a.dataset.doc);if(d)newPurchase(d.id)}
  if(act==="review-receipt"){
-  const op=data.purchases.find(x=>x.id===detailId),receipt=op?.receipts?.find(x=>x.id===a.dataset.id);
-  if(!receipt||receipt.status!=="Informada"){toast("La recepción ya fue revisada o no existe.");return}
-  const item=op.items[receipt.itemIndex];if(!item){toast("No se encontró el renglón.");return}
-  if(a.dataset.decision==="approve"){
-   item.received=Number(item.received||0)+receipt.quantity;receipt.status="Confirmada";receipt.reviewedBy="Contabilidad Demo";receipt.reviewDate=new Date().toISOString();
-   const outstanding=op.items.some(x=>Number(x.received||0)<Number(x.ordered||0));
-   const differences=op.receipts.some(x=>["Faltante","Sobrante","Dañado","Mixto / requiere observación"].includes(x.condition));
-   op.receipt=outstanding?"Parcial":differences?"Con diferencias":"Completa";
-   op.status=differences?"Con diferencias":outstanding?"Parcialmente recibida":"Recepción completa";
-   op.history.unshift({date:new Date().toISOString(),action:"Recepción confirmada por Contabilidad",detail:receipt.id});
-  }else{
-   receipt.status="Devuelta al sector";receipt.reviewedBy="Contabilidad Demo";receipt.reviewDate=new Date().toISOString();
-   op.history.unshift({date:new Date().toISOString(),action:"Recepción devuelta al sector",detail:receipt.id+" · "+(receipt.notes||"Requiere corrección")});
-  }
+  const result=Core.applyReceiptDecision(data,detailId,a.dataset.id,a.dataset.decision==="approve"?"approve":"return","Contabilidad Demo",new Date().toISOString());
+  if(!result.ok){toast(result.error);return}
   save();renderPurchaseDetail();toast(a.dataset.decision==="approve"?"Recepción confirmada.":"Recepción devuelta al sector.");return;
  }
  if(act==="back-purchases"){detailId=null;renderPurchases()}
