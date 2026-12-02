@@ -562,11 +562,16 @@ function handleSubmit(form){
    const service={id,name,provider,date:v.date,amount,currency:v.currency,sector:v.sector,category:v.category,status,docId:"",operationId:String(v.operationId||"").split(" · ")[0],justification:"",taxes:{net:Number(v.net||0),vat105:Number(v.vat105||0),vat21:Number(v.vat21||0),vat27:Number(v.vat27||0),perceptions:Number(v.perceptions||0),retentions:Number(v.retentions||0)},history:[]};
    addServiceHistory(service,"Alta provisional","Pendiente de comprobante o justificación de excepción.");data.services.push(service);save();closeModal();render();toast("Servicio guardado como provisional. Requiere respaldo o justificación.");return;
   }
-  if(!doc&&!String(v.justification||"").trim()&&(!editingServiceId||!data.services.find(x=>x.id===editingServiceId)?.justification)){toast("Vinculá un comprobante o justificá la excepción.");return}
+  const existingForEdit=data.services.find(x=>x.id===editingServiceId);
+  const justification=String(v.justification||"").trim();
+  const noSupport=!doc&&!justification;
+  if(noSupport&&existingForEdit&&existingForEdit.status!=="Provisional · falta respaldo"&&!existingForEdit.justification){toast("Vinculá un comprobante o justificá la excepción.");return}
+  const taxValues=[v.net,v.vat105,v.vat21,v.vat27,v.perceptions,v.retentions].map(x=>x===""||x==null?0:Number(x));
+  if(taxValues.some(x=>!Number.isFinite(x)||x<0)){toast("Los importes impositivos deben ser números no negativos.");return}
   const id=editingServiceId||"SG-"+String(Math.max(0,...data.services.map(x=>Number(String(x.id||"").replace(/\D/g,""))||0))+1).padStart(3,"0");
   const existing=data.services.find(x=>x.id===id);
   const service=existing||{id,history:[]};
-  Object.assign(service,{name,provider,date:v.date,amount,currency:v.currency,sector:v.sector,category:v.category,docId:doc?.id||"",operationId:String(v.operationId||"").split(" · ")[0],justification:String(v.justification||"").trim(),taxes:{net:Number(v.net||0),vat105:Number(v.vat105||0),vat21:Number(v.vat21||0),vat27:Number(v.vat27||0),perceptions:Number(v.perceptions||0),retentions:Number(v.retentions||0)},status:"Pendiente de imputación"});
+  Object.assign(service,{name,provider,date:v.date,amount,currency:v.currency,sector:v.sector,category:v.category,docId:doc?.id||"",operationId:String(v.operationId||"").split(" · ")[0],justification,taxes:{net:taxValues[0],vat105:taxValues[1],vat21:taxValues[2],vat27:taxValues[3],perceptions:taxValues[4],retentions:taxValues[5]},status:noSupport?"Provisional · falta respaldo":"Pendiente de imputación"});
   addServiceHistory(service,existing?"Datos modificados":"Alta con respaldo",doc?"Comprobante "+doc.id:"Excepción justificada.");
   if(!existing)data.services.push(service);
   save();closeModal();editingServiceId=null;render();toast("Servicio/gasto guardado. Pendiente de revisión contable.");return;
