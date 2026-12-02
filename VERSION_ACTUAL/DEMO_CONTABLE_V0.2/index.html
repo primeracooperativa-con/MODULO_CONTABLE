@@ -269,6 +269,41 @@ function renderReports(){
  ["report-from","report-to","report-status","report-sector"].forEach(id=>document.getElementById(id).addEventListener("change",renderResults));
  renderResults();
 }
+function renderAudit(){
+ const events=(data.audit||[]).slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
+ const body='<div class="notice info"><strong>Auditoría local de demostración</strong>Se registran altas, modificaciones y eliminaciones detectadas al guardar cambios. No reemplaza una auditoría de servidor ni identifica una cuenta autenticada.</div><div class="toolbar"><input id="audit-search" placeholder="Buscar entidad, ID o detalle..."><select id="audit-entity"><option value="">Todas las entidades</option>'+[...new Set(events.map(x=>x.entity))].sort().map(x=>'<option>'+esc(x)+'</option>').join("")+'</select><select id="audit-action"><option value="">Todas las acciones</option>'+[...new Set(events.map(x=>x.action))].sort().map(x=>'<option>'+esc(x)+'</option>').join("")+'</select><label>Desde <input id="audit-from" type="date"></label><label>Hasta <input id="audit-to" type="date"></label></div><div id="audit-results"></div>';
+ pageShell("Auditoría","Historial transversal de cambios registrados en el espacio de demostración.",btn("Exportar auditoría","export-audit",""),body);
+ const renderRows=()=>{
+  const q=document.getElementById("audit-search").value.toLowerCase(),entity=document.getElementById("audit-entity").value,action=document.getElementById("audit-action").value,from=document.getElementById("audit-from").value,to=document.getElementById("audit-to").value;
+  const filtered=events.filter(x=>(!q||(x.entity+" "+x.entityId+" "+x.detail).toLowerCase().includes(q))&&(!entity||x.entity===entity)&&(!action||x.action===action)&&(!from||String(x.date).slice(0,10)>=from)&&(!to||String(x.date).slice(0,10)<=to));
+  const rows=filtered.map(x=>'<tr><td>'+esc(String(x.date||"").replace("T"," ").slice(0,19))+'</td><td>'+tag(x.action)+'</td><td>'+esc(x.entity)+'</td><td>'+esc(x.entityId)+'</td><td>'+esc(x.detail)+'</td><td>'+esc(x.actor||"Usuario de demostración")+'</td></tr>').join("");
+  document.getElementById("audit-results").innerHTML='<div class="card"><div class="card-head"><div><h2>Eventos registrados</h2><p>'+filtered.length+' de '+events.length+' eventos</p></div></div>'+(rows?table(["Fecha y hora","Acción","Entidad","Identificador","Detalle","Actor"],rows):empty("Sin eventos para estos filtros","Los cambios guardados aparecerán en este historial."))+'</div>';
+ };
+ ["audit-search","audit-entity","audit-action","audit-from","audit-to"].forEach(id=>document.getElementById(id).addEventListener(id==="audit-search"?"input":"change",renderRows));
+ renderRows();
+}
+function renderIntegrity(){
+ const findings=Core.inspectIntegrity(data),errors=findings.filter(x=>x.severity==="error").length,warnings=findings.filter(x=>x.severity==="warning").length;
+ const rows=findings.map(x=>'<tr><td>'+tag(x.severity==="error"?"Error":"Advertencia")+'</td><td>'+esc(x.entity)+'</td><td>'+esc(x.entityId)+'</td><td>'+esc(x.message)+'</td><td>'+esc(x.suggestion)+'</td></tr>').join("");
+ const body='<div class="notice info"><strong>Control de consistencia</strong>Se revisan relaciones y reglas entre proveedores, comprobantes, compras, recepciones, servicios e imputaciones. El control informa hallazgos, no corrige ni elimina datos automáticamente.</div><div class="grid stats">'+stat("Errores",String(errors),"Inconsistencias que requieren revisión")+stat("Advertencias",String(warnings),"Datos incompletos o pendientes")+stat("Registros revisados",String((data.suppliers||[]).length+(data.articles||[]).length+(data.docs||[]).length+(data.purchases||[]).length+(data.services||[]).length+(data.imputations||[]).length),"Maestros y circuitos") +stat("Hallazgos",String(findings.length),"Resultado del control actual")+'</div><div class="card"><div class="card-head"><div><h2>Resultado de la revisión</h2><p>Fecha de ejecución: '+date(new Date().toISOString().slice(0,10))+'</p></div><button class="btn small" data-action="export-integrity">Exportar CSV</button></div>'+(rows?table(["Nivel","Entidad","ID","Hallazgo","Sugerencia"],rows):empty("No se detectaron inconsistencias","Las relaciones revisadas son consistentes con los datos actuales."))+'</div>';
+ pageShell("Control de integridad","Diagnóstico de referencias, duplicados, distribuciones y estados.", "",body);
+}
+function documentDetail(id){
+ const d=data.docs.find(x=>x.id===id);if(!d)return;
+ const operation=data.purchases.find(x=>x.id===d.operation);
+ const actions=(d.readerData?'<button class="btn" data-action="doc-view" data-doc="'+d.id+'">Ver lectura</button> ':"")+'<button class="btn" data-action="doc-suggest" data-doc="'+d.id+'">Sugerir vínculos</button> '+(d.operation?"":'<button class="btn primary" data-action="create-operation-from-doc" data-doc="'+d.id+'">Crear operación</button>');
+ modal("Ficha de comprobante",'<div class="kv"><div><label>Tipo y número</label><strong>'+esc(d.type+" "+d.number)+'</strong></div><div><label>Proveedor</label><strong>'+esc(d.supplier)+'</strong></div><div><label>Fecha</label><strong>'+date(d.date)+'</strong></div><div><label>Total</label><strong>'+money(d.total)+'</strong></div><div><label>Sector</label><strong>'+esc(d.sector||"—")+'</strong></div><div><label>Estado</label><strong>'+tag(d.status)+'</strong></div><div><label>Operación</label><strong>'+esc(d.operation||"Sin vincular")+'</strong></div><div><label>Factura que ajusta</label><strong>'+esc(d.adjustsDocument||"—")+'</strong></div></div><div class="actions">'+actions+'</div>'+(operation?'<p class="hint">Operación relacionada: '+esc(operation.id)+" · "+esc(operation.description)+'</p>':""),"Cerrar","close-modal");
+}
+function openAlert(entity,id){
+ if(entity==="purchase"){detailId=id;detailTab="Resumen";page="compras";render();return}
+ if(entity==="document"){page="comprobantes";render();documentDetail(id);return}
+ if(entity==="service"){page="servicios";render();serviceDetail(id);return}
+ if(entity==="supplier"){page="proveedores";render();supplierDetail(id);return}
+ if(entity==="article"){page="articulos";render();articleDetail(id);return}
+ if(entity==="imputation"){page="imputaciones";render();newImputation(null,id);return}
+ if(entity==="recurrence"){page="servicios";render();return}
+}
+function exportFilteredReport(type){const result=Core.getReportData(data,activeReportFilters);exportCSV(type,result[type]);}
 function modal(title,body,submitLabel,submitAction){
  const root=document.getElementById("modal-root");
  root.innerHTML='<div class="modal-back" id="modal-back"><div class="modal"><div class="modal-head"><h2>'+title+'</h2><button class="close" data-action="close-modal">×</button></div><form id="modal-form" data-submit="'+submitAction+'"><div class="modal-body">'+body+'</div><div class="modal-foot"><button type="button" class="btn" data-action="close-modal">Cancelar</button><button type="submit" class="btn primary">'+submitLabel+'</button></div></form></div></div>';
