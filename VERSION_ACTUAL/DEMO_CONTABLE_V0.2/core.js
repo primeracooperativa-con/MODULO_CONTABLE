@@ -264,7 +264,7 @@
    const linkedService=(data.services||[]).find(z=>z.id===x.serviceId),linkedPurchase=(data.purchases||[]).find(z=>z.id===x.operation);
    const relatedDate=linkedService?.date||linkedPurchase?.date||x.date||"";
    const relatedProvider=linkedService?.provider||linkedPurchase?.supplier||"";
-   return stateMatch(x)&&(!from||!relatedDate||relatedDate>=from)&&(!to||!relatedDate||relatedDate<=to)&&(!provider||normalizeText(relatedProvider).includes(provider))&&(!category||!linkedService||linkedService.category===category)&&(!sector||x.rows.some(r=>r.sector===sector));
+   return stateMatch(x)&&(!from||!relatedDate||relatedDate>=from)&&(!to||!relatedDate||relatedDate<=to)&&(!provider||normalizeText(relatedProvider).includes(provider))&&(!category||(!!linkedService&&linkedService.category===category))&&(!sector||x.rows.some(r=>r.sector===sector));
   });
   return {services:serviceRows,docs:docRows,imputations:imputationRows};
  }
