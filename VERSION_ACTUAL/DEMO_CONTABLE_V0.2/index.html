@@ -236,8 +236,8 @@ function serviceDetail(id){
 }
 
 function renderImputations(){
- const rows=data.imputations.map(m=>'<tr><td><span class="main-text">'+m.id+'</span><span class="sub-text">'+esc(m.operation)+' · '+esc(m.concept)+'</span></td><td>'+esc(m.mode)+'</td><td>'+money(m.total)+'</td><td>'+m.rows.map(r=>esc(r.sector)+" "+r.percent+"%").join("<br>")+'</td><td>'+tag(m.status)+'</td><td><button class="link-btn" data-action="edit-imputation" data-id="'+m.id+'">Editar</button></td></tr>').join("");
- const body='<div class="notice info"><strong>Tres modalidades disponibles</strong>Porcentajes, importes o cantidades, elegidas según cada operación. La imputación no genera un asiento ni un movimiento físico de stock.</div><div class="card">'+table(["Imputación","Modalidad","Base","Distribución","Estado","Acción"],rows)+'</div>';
+ const rows=data.imputations.map(m=>'<tr><td><span class="main-text">'+m.id+'</span><span class="sub-text">'+esc(m.operation||m.serviceId||"")+' · '+esc(m.concept)+'</span></td><td>'+esc(m.mode)+'</td><td>'+money(m.total)+'</td><td>'+m.rows.map(r=>esc(r.sector)+" · "+esc(r.accountCode||"Sin cuenta")+" · "+esc(r.costCenterCode||"Sin centro")+" · "+r.percent+"%").join("<br>")+'</td><td>'+tag(m.status)+'</td><td><button class="link-btn" data-action="edit-imputation" data-id="'+m.id+'">Editar</button>'+(m.status==="Pendiente de revisión"?'<button class="link-btn" data-action="approve-imputation" data-id="'+m.id+'">Aprobar</button>':"")+'</td></tr>').join("");
+ const body='<div class="notice info"><strong>Tres modalidades disponibles</strong>Distribución por sector, cuenta y centro de costo. Los catálogos DEMO son provisionales; no se generan asientos reales.</div><div class="card">'+table(["Imputación","Modalidad","Base","Distribución","Estado","Acción"],rows)+'</div>';
  pageShell("Imputaciones","Distribución de importes y cantidades por sector, cuenta y centro de costo.",btn("＋ Nueva imputación","new-imputation","primary"),body);
 }
 function renderCosts(){
@@ -538,7 +538,7 @@ function handleSubmit(form){
    const service={id,name,provider,date:v.date,amount,currency:v.currency,sector:v.sector,category:v.category,status,docId:"",operationId:String(v.operationId||"").split(" · ")[0],justification:"",taxes:{net:Number(v.net||0),vat105:Number(v.vat105||0),vat21:Number(v.vat21||0),vat27:Number(v.vat27||0),perceptions:Number(v.perceptions||0),retentions:Number(v.retentions||0)},history:[]};
    addServiceHistory(service,"Alta provisional","Pendiente de comprobante o justificación de excepción.");data.services.push(service);save();closeModal();render();toast("Servicio guardado como provisional. Requiere respaldo o justificación.");return;
   }
-  if(!doc&&!String(v.justification||"").trim()){toast("Vinculá un comprobante o justificá la excepción.");return}
+  if(!doc&&!String(v.justification||"").trim()&&(!editingServiceId||!data.services.find(x=>x.id===editingServiceId)?.justification)){toast("Vinculá un comprobante o justificá la excepción.");return}
   const id=editingServiceId||"SG-"+String(Math.max(0,...data.services.map(x=>Number(String(x.id||"").replace(/\D/g,""))||0))+1).padStart(3,"0");
   const existing=data.services.find(x=>x.id===id);
   const service=existing||{id,history:[]};
@@ -609,6 +609,7 @@ document.addEventListener("click",function(e){
  if(act==="service-detail")serviceDetail(a.dataset.id);
  if(act==="edit-service"){const x=data.services.find(z=>z.id===a.dataset.id);if(x)newService(x.id)}
  if(act==="new-imputation-service"){const x=data.services.find(z=>z.id===a.dataset.id);if(x)newImputation(null,null,x.id)}
+ if(act==="approve-imputation"){const m=data.imputations.find(x=>x.id===a.dataset.id);if(!m||m.status!=="Pendiente de revisión"){toast("La imputación no está pendiente de revisión.");return}m.status="Aprobada en demo";m.history=Array.isArray(m.history)?m.history:[];m.history.unshift({date:new Date().toISOString(),action:"Aprobada por Contabilidad en demo"});if(m.serviceId){const x=data.services.find(z=>z.id===m.serviceId);if(x){x.status="Aprobado en demo";addServiceHistory(x,"Imputación aprobada","Imputación "+m.id+" aprobada en la demo.")}}save();render();toast("Imputación aprobada en la demo.");}
  if(act==="approve-service"){
   const x=data.services.find(z=>z.id===a.dataset.id);if(!x)return;
   if(!x.docId&&!String(x.justification||"").trim()){toast("No se puede aprobar: falta comprobante o justificación.");return}
