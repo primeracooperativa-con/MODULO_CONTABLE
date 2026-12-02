@@ -238,7 +238,7 @@ function serviceDetail(id){
 }
 
 function renderImputations(){
- const rows=data.imputations.map(m=>'<tr><td><span class="main-text">'+m.id+'</span><span class="sub-text">'+esc(m.operation||m.serviceId||"")+' · '+esc(m.concept)+'</span></td><td>'+esc(m.mode)+'</td><td>'+money(m.total)+'</td><td>'+m.rows.map(r=>esc(r.sector)+" · "+esc(r.accountCode||"Sin cuenta")+" · "+esc(r.costCenterCode||"Sin centro")+" · "+r.percent+"%").join("<br>")+'</td><td>'+tag(m.status)+'</td><td><button class="link-btn" data-action="edit-imputation" data-id="'+m.id+'">Editar</button>'+(m.status==="Pendiente de revisión"?'<button class="link-btn" data-action="approve-imputation" data-id="'+m.id+'">Aprobar</button>':"")+'</td></tr>').join("");
+ const rows=data.imputations.map(m=>'<tr><td><span class="main-text">'+m.id+'</span><span class="sub-text">'+esc(m.operation||m.serviceId||"")+' · '+esc(m.concept)+'</span></td><td>'+esc(m.mode)+'</td><td>'+money(m.total)+'</td><td>'+m.rows.map(r=>esc(r.sector)+" · "+esc(r.accountCode||"Sin cuenta")+" · "+esc(r.costCenterCode||"Sin centro")+" · "+r.percent+"%").join("<br>")+'</td><td>'+tag(m.status)+'</td><td><button class="link-btn" data-action="edit-imputation" data-id="'+m.id+'">Editar</button>'+(m.status==="Pendiente de revisión"?'<button class="link-btn" data-action="approve-imputation" data-id="'+m.id+'">Aprobar</button> <button class="link-btn" data-action="return-imputation" data-id="'+m.id+'">Devolver</button>':"")+'</td></tr>').join("");
  const body='<div class="notice info"><strong>Tres modalidades disponibles</strong>Distribución por sector, cuenta y centro de costo. Los catálogos DEMO son provisionales; no se generan asientos reales.</div><div class="card">'+table(["Imputación","Modalidad","Base","Distribución","Estado","Acción"],rows)+'</div>';
  pageShell("Imputaciones","Distribución de importes y cantidades por sector, cuenta y centro de costo.",btn("＋ Nueva imputación","new-imputation","primary"),body);
 }
@@ -733,7 +733,12 @@ document.addEventListener("click",function(e){
  if(act==="export-articles")exportCSV("articles");
  if(act==="export-imputations")exportCSV("imputations");
  if(act==="export-services")exportCSV("services");
- if(act==="reset"){if(confirm("¿Restablecer todos los datos ficticios de esta demo? Se borrarán solamente los cambios guardados en este navegador.")){data=clone(seed);save();render();toast("Datos de demostración restablecidos.")}}
+ if(act==="export-audit")exportCSV("audit");
+ if(act==="export-integrity")exportCSV("integrity");
+ if(act==="export-filtered-services")exportFilteredReport("services");
+ if(act==="export-filtered-docs")exportFilteredReport("docs");
+ if(act==="export-filtered-imputations")exportFilteredReport("imputations");
+ if(act==="reset"){if(confirm("¿Restablecer todos los datos ficticios de esta demo? Se borrarán solamente los cambios guardados en este navegador.")){data=Core.normalizeDemoData(seed,seed);save();render();toast("Datos de demostración restablecidos.")}}
 });
 document.addEventListener("submit",function(e){if(e.target.id==="modal-form"){e.preventDefault();handleSubmit(e.target)}});
 document.addEventListener("click",function(e){if(e.target.id==="modal-back")closeModal()});
