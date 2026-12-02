@@ -120,7 +120,7 @@
    if(!supplierNames.has(normalizeText(x.supplier)))add("warning","Comprobante",x.id,"El proveedor no figura en el maestro provisional.","Vincular o crear el proveedor correspondiente.");
    if(x.operation){
     const p=purchaseMap.get(x.operation);
-    if(!p)add("error","Comprobante",x.id,"La operación vinculada no existe.","Corregir el vínculo documental.");
+    if(!p)add("error","Comprobante",x.id,"La operación vinculada "+x.operation+" no existe.","Corregir el vínculo documental.");
     else if(!(p.docs||[]).includes(x.id))add("warning","Comprobante",x.id,"El vínculo no está reflejado en la lista de documentos de la operación.","Sincronizar la relación desde la ficha de compra.");
    }
    if(x.adjustsDocument){
@@ -150,13 +150,13 @@
     if(!doc)add("error","Servicio/gasto",x.id,"El comprobante asociado no existe.","Revisar el vínculo documental.");
     else if(normalizeText(doc.supplier)!==normalizeText(x.provider))add("error","Servicio/gasto",x.id,"El proveedor no coincide con el comprobante asociado.","Corregir proveedor o documento vinculado.");
    }else if(x.status==="Provisional · falta respaldo"&&!String(x.justification||"").trim())add("warning","Servicio/gasto",x.id,"Registro provisional sin comprobante ni justificación.","Completar respaldo o justificar la excepción antes de aprobar.");
-   if(x.operationId&&!purchaseMap.has(x.operationId))add("error","Servicio/gasto",x.id,"La operación relacionada no existe.","Revisar la relación con Compras.");
+   if(x.operationId&&!purchaseMap.has(x.operationId))add("error","Servicio/gasto",x.id,"La operación relacionada "+x.operationId+" no existe.","Revisar la relación con Compras.");
    if(x.category&&!(d.expenseCategories||[]).includes(x.category))add("warning","Servicio/gasto",x.id,"La categoría no existe en el catálogo actual.","Seleccionar o crear una categoría válida.");
   });
   (d.imputations||[]).forEach(x=>{
    if(!x.operation&&!x.serviceId)add("error","Imputación",x.id,"No está vinculada a una operación ni a un servicio/gasto.","Vincular el origen de la imputación.");
    if(x.operation&&!purchaseMap.has(x.operation))add("error","Imputación",x.id,"La operación vinculada no existe.","Revisar el origen.");
-   if(x.serviceId&&!serviceMap.has(x.serviceId))add("error","Imputación",x.id,"El servicio/gasto vinculado no existe.","Revisar el origen.");
+   if(x.serviceId&&!serviceMap.has(x.serviceId))add("error","Imputación",x.id,"El servicio/gasto vinculado "+x.serviceId+" no existe.","Revisar el origen.");
    (x.rows||[]).forEach(r=>{
     if(r.accountCode&&!accountCodes.has(r.accountCode))add("error","Imputación",x.id,"Cuenta inexistente en catálogo provisional: "+r.accountCode+".","Seleccionar una cuenta válida.");
     if(r.costCenterCode&&!centerCodes.has(r.costCenterCode))add("error","Imputación",x.id,"Centro de costo inexistente: "+r.costCenterCode+".","Seleccionar un centro válido.");
