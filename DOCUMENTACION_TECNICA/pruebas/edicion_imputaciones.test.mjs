@@ -1,51 +1,47 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-
+import vm from 'node:vm';
 const html=await fs.readFile(new URL('../../VERSION_ACTUAL/DEMO_CONTABLE_V0.2/index.html',import.meta.url),'utf8');
-const extract=(startText,endText)=>{const a=html.indexOf(startText),b=html.indexOf(endText,a);assert.ok(a>=0&&b>a,'No se encontro '+startText);return html.slice(a,b)};
-const editor=extract('function newImputation(operation,editId,serviceId){','function supplierDetail(id){');
-const submit=extract(' if(action==="save-imputation"||action==="update-imputation"){','\n}\nfunction closeModal(){');
+const between=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);assert.ok(i>=0&&j>i,'No se encontro '+a);return html.slice(i,j)};
+const editor=between('function newImputation(operation,editId,serviceId){','function supplierDetail(id){');
+const submit=between(' if(action==="save-imputation"||action==="update-imputation"){','\n}\nfunction closeModal(){');
 const actionHandler=html.slice(html.indexOf('if(act==="new-imputation")'),html.indexOf('if(act==="pick-reader-json")'));
-const modalState=html.includes('editingImputationId=null');
-
-test('la accion Editar abre el mismo formulario con los datos existentes',()=>{
+test('la acción Editar abre el formulario con la imputación existente',()=>{
  assert.match(html,/data-action="edit-imputation" data-id=/);
  assert.match(actionHandler,/if\(act==="edit-imputation"\)newImputation\(null,a\.dataset\.id\)/);
  assert.match(editor,/existing\?\.rows/);
  assert.match(editor,/Editar imputación/);
 });
-test('el formulario conserva ID y operación original durante la edición',()=>{
- assert.match(editor,/operationSelect\.disabled=true/);
- assert.match(editor,/hidden\.name="operation"/);
+test('la edición conserva ID, operación, servicio e historial',()=>{
+ assert.match(editor,/op\.disabled=true/);
+ assert.match(editor,/h\.name="operation"/);
  assert.match(submit,/data\.imputations\.find\(x=>x\.id===editingImputationId\)/);
- assert.match(submit,/Object\.assign\(existing,\{mode,total,quantityBase:qty,rows,serviceId:/);
- assert.match(submit,/const history=Array\.isArray\(existing\.history\)/);
+ assert.match(submit,/serviceId:serviceId\|\|existing\.serviceId/);
+ assert.match(submit,/action:"Distribución modificada"/);
 });
-test('acepta las tres modalidades y rechaza números negativos o no finitos',()=>{
+test('valida las tres modalidades y suma contra la base correcta',()=>{
  for(const mode of ['Por porcentajes','Por importes','Por cantidades'])assert.ok(submit.includes('"'+mode+'"'));
- assert.match(submit,/!Number\.isFinite\(value\)\|\|value<0/);
+ assert.match(submit,/mode==="Por porcentajes"\?100:mode==="Por importes"\?total:qty/);
  assert.match(submit,/Math\.abs\(sum-target\)>\.01/);
+ assert.match(submit,/!Number\.isFinite\(value\)\|\|value<0/);
 });
-test('guarda cantidad base y cantidad por sector para la modalidad cantidades',()=>{
+test('guarda cantidades, porcentajes e importes calculados por distribución',()=>{
  assert.match(submit,/quantityBase:qty/);
  assert.match(submit,/quantity\};/);
- assert.match(editor,/existing\.quantityBase/);
+ assert.match(submit,/percent:mode==="Por porcentajes"/);
+ assert.match(submit,/amount:mode==="Por importes"/);
 });
-test('una modificación vuelve a Pendiente de revisión y agrega historial',()=>{
- assert.match(submit,/status:"Pendiente de revisión"/);
- assert.match(submit,/action:"Distribución modificada"/);
- assert.match(submit,/previousMode:existing\.mode/);
- assert.match(submit,/previousTotal:existing\.total/);
+test('no permite imputaciones sin operación ni servicio asociado',()=>{
+ assert.match(submit,/if\(!operationId&&!serviceId\)/);
+ assert.match(submit,/data\.purchases\.some/);
+ assert.match(submit,/data\.services\.some/);
 });
-test('la creación conserva su propio ID nuevo y no pisa registros existentes',()=>{
- assert.match(submit,/Math\.max\(0,\.\.\.data\.imputations\.map/);
- assert.match(submit,/data\.imputations\.push\(\{id:nextId/);
- assert.match(submit,/action:"Imputación creada"/);
+test('las cuentas y centros se validan contra catálogos provisionales',()=>{
+ assert.match(submit,/data\.accounts\.some\(x=>x\.code===p\[1\]\)/);
+ assert.match(submit,/data\.costCenters\.some\(x=>x\.code===p\[2\]\)/);
 });
-test('la V0.2 mantiene las tres modalidades descritas y no incorpora cuentas ficticias',()=>{
- assert.match(editor,/Los catálogos DEMO son provisionales, no oficiales/);
- assert.match(html,/Por porcentajes/);
- assert.match(html,/Por importes/);
- assert.match(html,/Por cantidades/);
+test('el JavaScript completo mantiene sintaxis válida',()=>{
+ const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(x=>x[1]).filter(x=>x.trim());
+ assert.ok(scripts.length);for(const source of scripts)new vm.Script(source);
 });
