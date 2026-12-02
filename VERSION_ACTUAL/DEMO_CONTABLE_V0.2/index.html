@@ -87,7 +87,11 @@ const seed={
  receptionRules:sectors.map(s=>({sector:s,rule:"Pendiente de definir con el responsable del sector"}))
 };
 let data=load();
-let page="inicio",detailId=null,detailTab="Resumen",editingImputationId=null,editingSupplierId=null,editingArticleId=null;
+data.expenseCategories=Array.isArray(data.expenseCategories)?data.expenseCategories:["Fletes y transporte","Servicios públicos","Mantenimiento y reparaciones","Servicios profesionales","Alquileres","Seguros","Impuestos y tasas","Otros gastos"];
+data.accounts=Array.isArray(data.accounts)?data.accounts:[];
+data.costCenters=Array.isArray(data.costCenters)?data.costCenters:[];
+data.serviceHistory=Array.isArray(data.serviceHistory)?data.serviceHistory:[];
+let page="inicio",detailId=null,detailTab="Resumen",editingImputationId=null,editingSupplierId=null,editingArticleId=null,editingServiceId=null;
 function clone(x){return JSON.parse(JSON.stringify(x))}
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"null");return x&&x.version===1?x.data:clone(seed)}catch(e){return clone(seed)}}
 function save(){localStorage.setItem(KEY,JSON.stringify({version:1,data:data}))}
@@ -217,10 +221,20 @@ function renderSuppliers(){
 function supplierDocumentCount(s){return (Array.isArray(s.documents)?s.documents:[]).filter(d=>d.reference||d.fileName).length}
 
 function renderServices(){
- const rows=data.services.map(s=>'<tr><td><span class="main-text">'+esc(s.name)+'</span><span class="sub-text">'+s.id+'</span></td><td>'+esc(s.provider)+'</td><td>'+date(s.date)+'</td><td>'+esc(s.sector)+'</td><td>'+money(s.amount)+'</td><td>'+tag(s.status)+'</td></tr>').join("");
- const body='<div class="notice info"><strong>Sección independiente de Artículos</strong>Servicios y gastos no generan existencias ni movimientos de stock. Comparten proveedor, comprobantes e imputaciones.</div><div class="card">'+table(["Concepto","Proveedor","Fecha","Sector","Importe","Estado"],rows)+'</div>';
- pageShell("Servicios y Gastos","Registro documental de fletes, reparaciones, mantenimiento, servicios y otros gastos.",btn("＋ Registrar servicio/gasto","new-service","primary"),body);
+ const rows=data.services.map(x=>'<tr><td><span class="main-text">'+esc(x.name)+'</span><span class="sub-text">'+x.id+' · '+esc(x.category||"Sin categoría")+'</span></td><td>'+esc(x.provider||"—")+'</td><td>'+date(x.date)+'</td><td>'+esc(x.sector||"—")+'</td><td>'+money(x.amount)+'</td><td>'+tag(x.status)+'</td><td><button class="link-btn" data-action="service-detail" data-id="'+x.id+'">Ver / editar</button></td></tr>').join("");
+ const body='<div class="notice info"><strong>Servicios y gastos</strong>Los registros pueden ser provisionales sin comprobante. Para aprobarlos deberán tener respaldo documental o justificación de excepción. No generan stock.</div><div class="toolbar"><input id="service-search" placeholder="Buscar concepto, proveedor o sector..."><select id="service-state"><option value="">Todos los estados</option><option>Provisional · falta respaldo</option><option>Pendiente de imputación</option><option>Pendiente de revisión</option><option>Aprobado en demo</option><option>Devuelto para corrección</option></select><select id="service-category"><option value="">Todas las categorías</option>'+data.expenseCategories.map(x=>'<option>'+esc(x)+'</option>').join("")+'</select></div><div class="card">'+table(["Concepto","Proveedor / categoría","Fecha","Sector","Importe","Estado","Ficha"],rows)+'</div><div class="card"><div class="card-head"><div><h2>Servicios periódicos</h2><p>Plantillas de recurrencia y próximos vencimientos</p></div><button class="btn small" data-action="new-service-template">＋ Nueva recurrencia</button></div>'+table(["Concepto","Proveedor","Frecuencia","Próximo vencimiento","Estado","Acción"],(data.serviceTemplates||[]).map(t=>'<tr><td>'+esc(t.name)+'</td><td>'+esc(t.provider)+'</td><td>'+esc(t.frequency)+'</td><td>'+date(t.nextDate)+'</td><td>'+tag(t.status)+'</td><td><button class="link-btn" data-action="generate-service" data-id="'+t.id+'">Generar registro</button></td></tr>').join(""))+'</div><div class="card"><div class="card-head"><div><h2>Catálogos provisionales</h2><p>Categorías, cuentas contables y centros de costo. No representan el catálogo oficial.</p></div><button class="btn small" data-action="manage-finance-catalogs">Administrar</button></div><div class="grid three-col"><div><strong>Categorías</strong><p>'+data.expenseCategories.map(esc).join(" · ")+'</p></div><div><strong>Cuentas provisionales</strong><p>'+data.accounts.map(x=>esc(x.code+" · "+x.name)).join("<br>")+'</p></div><div><strong>Centros de costo provisionales</strong><p>'+data.costCenters.map(x=>esc(x.code+" · "+x.name)).join("<br>")+'</p></div></div></div>';
+ pageShell("Servicios y Gastos","Registro, documentación, aprobación, recurrencias e imputación de gastos.",btn("＋ Registrar servicio/gasto","new-service","primary"),body);
+ const q=document.getElementById("service-search"),st=document.getElementById("service-state"),cat=document.getElementById("service-category");
+ function filter(){document.querySelectorAll("#content .table-wrap tbody tr").forEach((tr,i)=>{const x=data.services[i];if(!x)return;tr.style.display=(!q.value||(x.name+" "+x.provider+" "+x.sector).toLowerCase().includes(q.value.toLowerCase()))&&(!st.value||x.status===st.value)&&(!cat.value||x.category===cat.value)?"":"none"})}
+ q.addEventListener("input",filter);st.addEventListener("change",filter);cat.addEventListener("change",filter);
 }
+function serviceDetail(id){
+ const x=data.services.find(z=>z.id===id);if(!x)return;
+ const im=data.imputations.filter(z=>z.serviceId===id);
+ const taxes=x.taxes||{};
+ modal("Ficha de servicio / gasto",'<div class="kv"><div><label>Concepto</label><strong>'+esc(x.name)+'</strong></div><div><label>Proveedor</label><strong>'+esc(x.provider||"—")+'</strong></div><div><label>Importe</label><strong>'+money(x.amount)+'</strong></div><div><label>Estado</label><strong>'+esc(x.status)+'</strong></div><div><label>Comprobante</label><strong>'+esc(x.docId||"Sin comprobante")+'</strong></div><div><label>Operación</label><strong>'+esc(x.operationId||"Sin operación")+'</strong></div></div><div class="notice info">Neto: '+money(taxes.net||0)+' · IVA: '+money(taxes.vat||0)+' · Percepciones: '+money(taxes.perceptions||0)+' · Retenciones: '+money(taxes.retentions||0)+'</div><div class="actions"><button class="btn" data-action="edit-service" data-id="'+id+'">Editar</button>'+(x.status==="Provisional · falta respaldo"||x.status==="Pendiente de imputación"||x.status==="Devuelto para corrección"?'<button class="btn primary" data-action="approve-service" data-id="'+id+'">Revisar y aprobar</button>':"")+'<button class="btn" data-action="new-imputation-service" data-id="'+id+'">＋ Imputar</button></div><h3>Imputaciones</h3>'+im.map(z=>'<p>'+esc(z.id)+' · '+esc(z.mode)+' · '+tag(z.status)+'</p>').join("")+'<h3>Historial</h3><div class="list">'+(x.history||[]).map(h=>'<div class="list-row">'+esc(String(h.date||"").slice(0,10))+' · '+esc(h.action)+' · '+esc(h.detail||"")+'</div>').join("")+'</div>',"Cerrar","close-modal");
+}
+
 function renderImputations(){
  const rows=data.imputations.map(m=>'<tr><td><span class="main-text">'+m.id+'</span><span class="sub-text">'+esc(m.operation)+' · '+esc(m.concept)+'</span></td><td>'+esc(m.mode)+'</td><td>'+money(m.total)+'</td><td>'+m.rows.map(r=>esc(r.sector)+" "+r.percent+"%").join("<br>")+'</td><td>'+tag(m.status)+'</td><td><button class="link-btn" data-action="edit-imputation" data-id="'+m.id+'">Editar</button></td></tr>').join("");
  const body='<div class="notice info"><strong>Tres modalidades disponibles</strong>Porcentajes, importes o cantidades, elegidas según cada operación. La imputación no genera un asiento ni un movimiento físico de stock.</div><div class="card">'+table(["Imputación","Modalidad","Base","Distribución","Estado","Acción"],rows)+'</div>';
@@ -319,9 +333,27 @@ function supplierHistory(s,action,detail){
  if(!Array.isArray(s.history))s.history=[];
  s.history.unshift({date:new Date().toISOString(),action,detail:detail||""});
 }
-function newService(){
- modal("Registrar servicio o gasto",'<div class="notice info">Los servicios y gastos no generan stock. El registro se vincula con su comprobante y su imputación.</div><div class="form-grid">'+field("Concepto","name","Ej. Flete de mercadería")+field("Proveedor","provider","Razón social")+field("Fecha","date","","2026-11-27","date")+field("Importe","amount","0,00")+selectField("Sector / destino inicial","sector",sectors)+selectField("Estado","status",["Pendiente de imputación","Revisado"])+'</div>',"Guardar registro","save-service");
+function newService(editId){
+ const x=editId?data.services.find(z=>z.id===editId):null;if(editId&&!x)return;
+ editingServiceId=x?.id||null;
+ const docs=[""].concat(data.docs.map(d=>d.id+" · "+d.type+" "+d.number+" · "+d.supplier));
+ const ops=[""].concat(data.purchases.map(p=>p.id+" · "+p.supplier));
+ const cats=data.expenseCategories;
+ const body='<div class="notice info">Un registro sin comprobante queda provisional. Para aprobarlo deberá vincularse un documento o consignarse una justificación de excepción. El detalle impositivo se registra cuando está informado en el comprobante.</div><div class="form-grid">'+field("Concepto","name","Ej. Flete de mercadería",x?.name||"")+field("Proveedor","provider","Razón social",x?.provider||"")+selectField("Categoría","category",cats)+field("Fecha","date","","2026-12-02","date")+field("Importe total","amount","0,00",String(x?.amount??""),"number")+selectField("Moneda","currency",["ARS","USD"])+selectField("Sector proponente","sector",sectors)+selectField("Comprobante asociado","docId",docs)+selectField("Operación de compra relacionada","operationId",ops)+field("Justificación si no hay comprobante","justification","Motivo de excepción",x?.justification||"")+'</div><h3>Detalle impositivo</h3><div class="form-grid">'+field("Neto gravado","net","0,00",String(x?.taxes?.net??""),"number")+field("IVA 10,5%","vat105","0,00",String(x?.taxes?.vat105??""),"number")+field("IVA 21%","vat21","0,00",String(x?.taxes?.vat21??""),"number")+field("IVA 27%","vat27","0,00",String(x?.taxes?.vat27??""),"number")+field("Percepciones","perceptions","0,00",String(x?.taxes?.perceptions??""),"number")+field("Retenciones","retentions","0,00",String(x?.taxes?.retentions??""),"number")+'</div><p class="hint">Si no hay comprobante, el registro queda provisional aunque se informe un importe.</p>';
+ modal(x?"Editar servicio / gasto":"Registrar servicio o gasto",body,x?"Guardar cambios":"Guardar provisional","save-service");
+ const set=(name,value)=>{const el=document.querySelector('[name="'+name+'"]');if(el&&value!=null)el.value=value};
+ if(x){["category","currency","sector","docId","operationId"].forEach(k=>set(k,x[k]||""))}
 }
+function newServiceTemplate(){
+ const body='<div class="notice info">La plantilla no genera gastos por sí sola. Permite programar un vencimiento y crear manualmente cada registro para revisión.</div><div class="form-grid">'+field("Concepto","name","Ej. Energía eléctrica")+field("Proveedor","provider","Proveedor habitual")+selectField("Categoría","category",data.expenseCategories)+selectField("Frecuencia","frequency",["Mensual","Bimestral","Trimestral","Semestral","Anual"])+field("Próximo vencimiento","nextDate","","2027-01-01","date")+field("Importe estimado (opcional)","amount","0,00","","number")+selectField("Sector","sector",sectors)+'</div>';
+ modal("Nueva plantilla de servicio periódico",body,"Guardar recurrencia","save-service-template");
+}
+function manageFinanceCatalogs(){
+ const body='<div class="notice warn">Catálogos provisionales de demostración. No son el plan de cuentas ni los centros de costo oficiales.</div><div class="form-grid">'+field("Nueva categoría de gasto","category","Nombre de categoría")+field("Código de cuenta provisional","accountCode","Ej. DEM-001")+field("Nombre de cuenta provisional","accountName","Nombre")+field("Código de centro de costo","centerCode","Ej. CC-DEM-01")+field("Nombre de centro de costo","centerName","Nombre")+'</div><p class="hint">Se pueden agregar registros. No se eliminan catálogos utilizados por operaciones.</p>';
+ modal("Administrar catálogos provisionales",body,"Agregar al catálogo","save-finance-catalog");
+}
+function addServiceHistory(x,action,detail){x.history=Array.isArray(x.history)?x.history:[];x.history.unshift({date:new Date().toISOString(),action,detail:detail||""})}
+
 function newImputation(operation,editId){
  const existing=editId?data.imputations.find(x=>x.id===editId):null;
  if(editId&&!existing){toast("No se encontró la imputación para editar.");return}
