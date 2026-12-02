@@ -34,6 +34,8 @@
     <button data-page="imputaciones"><span class="nav-ico">◎</span>Imputaciones</button>
     <button data-page="costos"><span class="nav-ico">▥</span>Costos y consumos</button>
     <button data-page="informes"><span class="nav-ico">▤</span>Informes</button>
+    <button data-page="integridad"><span class="nav-ico">✓</span>Control de integridad</button>
+    <button data-page="auditoria"><span class="nav-ico">◷</span>Auditoría</button>
   </nav>
   <div class="side-note"><strong>Entorno aislado</strong>Los cambios de esta demo se guardan solamente en este navegador. No se conectan con stock, Tango, M01 ni otros módulos.</div>
 </aside>
@@ -107,7 +109,7 @@ function table(headers,rows){return '<div class="table-wrap"><table><thead><tr>'
 function empty(title,desc){return '<div class="empty"><strong>'+title+'</strong>'+desc+'</div>'}
 function pageShell(title,desc,actions,body){document.getElementById("content").innerHTML=header(title,desc,actions)+body;document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page))}
 function go(p){page=p;detailId=null;render()}
-function render(){switch(page){case"inicio":renderHome();break;case"compras":renderPurchases();break;case"comprobantes":renderDocs();break;case"articulos":renderArticles();break;case"proveedores":renderSuppliers();break;case"servicios":renderServices();break;case"imputaciones":renderImputations();break;case"costos":renderCosts();break;case"informes":renderReports();break;default:renderHome()}}
+function render(){switch(page){case"inicio":renderHome();break;case"compras":renderPurchases();break;case"comprobantes":renderDocs();break;case"articulos":renderArticles();break;case"proveedores":renderSuppliers();break;case"servicios":renderServices();break;case"imputaciones":renderImputations();break;case"costos":renderCosts();break;case"informes":renderReports();break;case"integridad":renderIntegrity();break;case"auditoria":renderAudit();break;default:renderHome()}}
 function renderHome(){
  const pending=data.docs.filter(x=>x.status==="Por revisar").length;
  const noInvoice=data.purchases.filter(x=>x.status!=="Conciliada documentalmente"&&!x.docs.some(id=>data.docs.find(d=>d.id===id&&d.type.indexOf("Factura")===0))).length;
