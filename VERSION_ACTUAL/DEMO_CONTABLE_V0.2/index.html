@@ -548,24 +548,37 @@ function handleSubmit(form){
   save();closeModal();editingServiceId=null;render();toast("Servicio/gasto guardado. Pendiente de revisión contable.");return;
  }
  if(action==="save-imputation"||action==="update-imputation"){
-  const mode=v.mode,total=Number(v.total),qty=Number(v.quantity),vals=[Number(v.v1),Number(v.v2),Number(v.v3)],names=["Empaque","Frigorífico","Administración"];
+  const mode=v.mode,total=Number(v.total),qty=Number(v.quantity);
   if(!["Por porcentajes","Por importes","Por cantidades"].includes(mode)){toast("Seleccioná una modalidad válida.");return}
-  if(!Number.isFinite(total)||total<0||!Number.isFinite(qty)||qty<0||vals.some(n=>!Number.isFinite(n)||n<0)){toast("Los importes, porcentajes y cantidades deben ser números válidos no negativos.");return}
-  const sum=vals.reduce((x,y)=>x+y,0),target=mode==="Por porcentajes"?100:mode==="Por importes"?total:qty;
-  if(target<=0||Math.abs(sum-target)>.01){toast("La distribución suma "+sum+" y debe coincidir con "+target+" para la modalidad elegida.");return}
-  const operationId=String(v.operation||"").split(" · ")[0];
-  if(!data.purchases.some(x=>x.id===operationId)){toast("Seleccioná una operación existente.");return}
-  const rows=vals.map((n,i)=>({sector:names[i],value:n,quantity:mode==="Por cantidades"?n:(qty>0?qty*(mode==="Por porcentajes"?n/100:n/total):0),percent:mode==="Por porcentajes"?n:mode==="Por importes"?(total?n/total*100:0):(qty?n/qty*100:0),amount:mode==="Por importes"?n:total*(mode==="Por porcentajes"?n/100:(qty?n/qty:0))})).filter(x=>x.value>0);
+  if(!Number.isFinite(total)||total<0||!Number.isFinite(qty)||qty<0){toast("La base debe ser numérica y no negativa.");return}
+  const operationId=String(v.operation||"").split(" · ")[0],serviceId=String(v.serviceId||"").split(" · ")[0];
+  if(!operationId&&!serviceId){toast("Vinculá la imputación a una operación o a un servicio/gasto.");return}
+  if(operationId&&!data.purchases.some(x=>x.id===operationId)){toast("La operación seleccionada no existe.");return}
+  if(serviceId&&!data.services.some(x=>x.id===serviceId)){toast("El servicio/gasto seleccionado no existe.");return}
+  let rows=[];
+  try{
+   rows=String(v.allocations||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map((line,index)=>{
+    const p=line.split("|").map(x=>x.trim());
+    if(p.length<5||!p[0])throw new Error("Línea "+(index+1)+": Sector|Cuenta|Centro|Valor|Cantidad.");
+    const value=Number(p[3]),quantity=Number(p[4]);
+    if(!Number.isFinite(value)||value<0||!Number.isFinite(quantity)||quantity<0)throw new Error("Valores inválidos en la línea "+(index+1)+".");
+    if(p[1]&&!data.accounts.some(x=>x.code===p[1]))throw new Error("La cuenta "+p[1]+" no existe en el catálogo provisional.");
+    if(p[2]&&!data.costCenters.some(x=>x.code===p[2]))throw new Error("El centro "+p[2]+" no existe en el catálogo provisional.");
+    return {sector:p[0],accountCode:p[1],costCenterCode:p[2],value,quantity};
+   });
+  }catch(error){toast(error.message);return}
+  if(!rows.length){toast("Ingresá al menos una distribución.");return}
+  const sum=rows.reduce((n,x)=>n+x.value,0),target=mode==="Por porcentajes"?100:mode==="Por importes"?total:qty;
+  if(target<=0||Math.abs(sum-target)>.01){toast("La distribución suma "+sum+" y debe coincidir con "+target+".");return}
+  rows=rows.map(x=>({...x,percent:mode==="Por porcentajes"?x.value:mode==="Por importes"?(total?x.value/total*100:0):(qty?x.value/qty*100:0),amount:mode==="Por importes"?x.value:total*(mode==="Por porcentajes"?x.value/100:(qty?x.value/qty:0))}));
   if(action==="update-imputation"){
-   const existing=data.imputations.find(x=>x.id===editingImputationId);
-   if(!existing){toast("La imputación ya no existe. Actualizá la pantalla.");return}
-   const history=Array.isArray(existing.history)?existing.history:[];
-   history.push({date:new Date().toISOString(),action:"Distribución modificada",previousMode:existing.mode,previousTotal:existing.total});
-   Object.assign(existing,{mode,total,quantityBase:qty,rows,status:"Pendiente de revisión",history});
-   save();closeModal();editingImputationId=null;render();toast("Imputación actualizada y devuelta a Pendiente de revisión.");return;
+   const existing=data.imputations.find(x=>x.id===editingImputationId);if(!existing){toast("No se encontró la imputación.");return}
+   const history=Array.isArray(existing.history)?existing.history:[];history.push({date:new Date().toISOString(),action:"Distribución modificada",previousMode:existing.mode,previousTotal:existing.total});
+   Object.assign(existing,{mode,total,quantityBase:qty,rows,serviceId:serviceId||existing.serviceId||"",operation:operationId||existing.operation||"",status:"Pendiente de revisión",history});
+   save();closeModal();editingImputationId=null;render();toast("Imputación actualizada y enviada a revisión.");return;
   }
   const nextId="IM-"+String(Math.max(0,...data.imputations.map(x=>Number(String(x.id||"").replace(/\D/g,""))||0))+1).padStart(3,"0");
-  data.imputations.push({id:nextId,operation:operationId,concept:"Distribución de demo",mode,total,quantityBase:qty,rows,status:"Pendiente de revisión",history:[{date:new Date().toISOString(),action:"Imputación creada"}]});
+  data.imputations.push({id:nextId,operation:operationId,serviceId,concept:serviceId?"Imputación de servicio/gasto":"Distribución de operación",mode,total,quantityBase:qty,rows,status:"Pendiente de revisión",history:[{date:new Date().toISOString(),action:"Imputación creada"}]});
   save();closeModal();render();toast("Imputación guardada como pendiente de revisión.");return;
  }
 }
