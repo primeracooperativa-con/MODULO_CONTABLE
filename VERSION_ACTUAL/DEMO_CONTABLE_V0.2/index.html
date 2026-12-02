@@ -42,9 +42,11 @@
 </div>
 <div id="modal-root"></div>
 <div id="toast-root"></div>
+<script src="./core.js"></script>
 <script>
 (function(){
 "use strict";
+const Core=window.ContableDemoCore;
 const KEY="pc_modulo_contable_demo_v01";
 const sectors=["Empaque","Frigorífico","Maestranza","Administración","Taller Externo","Materiales"];
 const seed={
@@ -86,15 +88,14 @@ const seed={
  ],
  receptionRules:sectors.map(s=>({sector:s,rule:"Pendiente de definir con el responsable del sector"}))
 };
-let data=load();
-data.expenseCategories=Array.isArray(data.expenseCategories)?data.expenseCategories:["Fletes y transporte","Servicios públicos","Mantenimiento y reparaciones","Servicios profesionales","Alquileres","Seguros","Impuestos y tasas","Otros gastos"];
-data.accounts=Array.isArray(data.accounts)?data.accounts:[];
-data.costCenters=Array.isArray(data.costCenters)?data.costCenters:[];
+let data=Core.normalizeDemoData(load(),seed);
 data.serviceHistory=Array.isArray(data.serviceHistory)?data.serviceHistory:[];
+let lastSavedSnapshot=clone(data);
+let activeReportFilters={};
 let page="inicio",detailId=null,detailTab="Resumen",editingImputationId=null,editingSupplierId=null,editingArticleId=null,editingServiceId=null;
 function clone(x){return JSON.parse(JSON.stringify(x))}
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"null");return x&&x.version===1?x.data:clone(seed)}catch(e){return clone(seed)}}
-function save(){localStorage.setItem(KEY,JSON.stringify({version:1,data:data}))}
+function save(){const previous=lastSavedSnapshot||clone(data);const events=Core.buildAuditEvents(previous,data,new Date().toISOString());if(events.length)data.audit=[...events,...(data.audit||[])].slice(0,1000);localStorage.setItem(KEY,JSON.stringify({version:1,data:data}));lastSavedSnapshot=clone(data)}
 function money(n){if(n===null||n===undefined||n==="")return "—";return new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:2}).format(Number(n))}
 function date(s){if(!s)return "—";const a=s.split("-");return a.length===3?a[2]+"/"+a[1]+"/"+a[0]:s}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
