@@ -14,33 +14,30 @@ const purchaseDetail=between('function renderPurchaseDetail(){','function newDoc
 const submit=between('function handleSubmit(form){','function closeModal(){');
 const docsForm=between('function newDoc(){','function newPurchase(sourceDocId){');
 const receiptCore=Core.registerReceipt.toString();
-const reviewCore=Core.applyReceiptDecision.toString();
+function receiptFixture(){return {purchases:[{id:'OP-1',supplier:'Proveedor demo',items:[{name:'Artículo',ordered:10,received:0,unit:'unidad'}],docs:[],receipts:[],history:[],receipt:'Pendiente',status:'En curso'}]};}
 
-function receiptFixture(){
- return {purchases:[{id:'OP-1',supplier:'Proveedor demo',items:[{name:'Artículo',ordered:10,received:0,unit:'unidad'}],docs:[],receipts:[],history:[],receipt:'Pendiente',status:'En curso'}]};
-}
 test('la operación permite iniciarse antes de documentación o desde comprobante',()=>{
- assert.match(purchaseForm,/Previo a la documentación/);
- assert.match(purchaseForm,/Creada desde comprobante/);
- assert.match(purchaseForm,/sourceDocId/);
- assert.match(submit,/sourceDoc\.operation=id/);
+ assert.ok(purchaseForm.includes('Previo a la documentación'));
+ assert.ok(purchaseForm.includes('Creada desde comprobante'));
+ assert.ok(purchaseForm.includes('sourceDocId'));
+ assert.ok(submit.includes('sourceDoc.operation=id'));
 });
 test('el alta de operación conserva proveedor, fecha, sectores y renglones documentados',()=>{
- assert.match(purchaseForm,/Descripción\\|Cantidad\\|Unidad\\|Distribución/);
- assert.match(submit,/ordered,received:0/);
- assert.match(submit,/allocations=\\[\\{sector:sectorsList\\[0\\]/);
- assert.match(submit,/status:"Esperando documentación"/);
+ assert.ok(purchaseForm.includes('Descripción|Cantidad|Unidad|Distribución'));
+ assert.ok(submit.includes('ordered,received:0'));
+ assert.ok(submit.includes('allocations=[{sector:sectorsList[0]'));
+ assert.ok(submit.includes('status:"Esperando documentación"'));
 });
 test('la operación conserva relaciones de múltiples documentos',()=>{
- assert.match(purchaseDetail,/x\\.docs\\.map/);
- assert.match(submit,/op\\.docs\\.push\\(sourceDoc\\.id\\)/);
- assert.match(submit,/sourceDoc\\.operation=id/);
+ assert.ok(purchaseDetail.includes('x.docs.map'));
+ assert.ok(submit.includes('op.docs.push(sourceDoc.id)'));
+ assert.ok(submit.includes('sourceDoc.operation=id'));
 });
 test('recepción se informa por sector y espera revisión de Contabilidad',()=>{
- assert.match(receiptForm,/Responsable \\/ sector que informa/);
- assert.match(receiptForm,/name="itemIndex"/);
- assert.match(submit,/Core\\.registerReceipt/);
- assert.match(html,/Core\\.applyReceiptDecision/);
+ assert.ok(receiptForm.includes('Responsable / sector que informa'));
+ assert.ok(receiptForm.includes('name="itemIndex"'));
+ assert.ok(submit.includes('Core.registerReceipt'));
+ assert.ok(html.includes('Core.applyReceiptDecision'));
 });
 test('se permiten recepciones parciales y acumuladas por artículo',()=>{
  const d=receiptFixture(),p=d.purchases[0];
@@ -53,12 +50,12 @@ test('se permiten recepciones parciales y acumuladas por artículo',()=>{
  assert.equal(Core.applyReceiptDecision(d,'OP-1',two.receipt.id,'approve','Contabilidad','2026-12-03T11:00:00Z').ok,true);
  assert.equal(p.items[0].received,10);
  assert.equal(p.receipt,'Completa');
- assert.match(purchaseDetail,/x\\.receipts\\.map/);
+ assert.ok(purchaseDetail.includes('x.receipts.map'));
 });
 test('faltantes, sobrantes y daños exigen observaciones',()=>{
  for(const value of ['Faltante','Sobrante','Dañado','Mixto / requiere observación'])assert.ok(receiptForm.includes(value));
- assert.match(receiptCore,/Describí la diferencia y la acción inmediata/);
- assert.match(receiptCore,/condition/);
+ assert.ok(receiptCore.includes('Describí la diferencia y la acción inmediata'));
+ assert.ok(receiptCore.includes('condition'));
 });
 test('una recepción devuelta no suma cantidades y mantiene historial',()=>{
  const d=receiptFixture(),p=d.purchases[0];
@@ -79,39 +76,37 @@ test('rechaza recepciones superiores a lo documentado sin clasificar sobrante',(
  const d=receiptFixture();
  const r=Core.registerReceipt(d,'OP-1',{itemIndex:0,quantity:11,condition:'Conforme',date:'2026-12-02',reportedBy:'Empaque'});
  assert.equal(r.ok,false);
- assert.match(r.error,/supera lo documentado/);
+ assert.ok(r.error.includes('supera lo documentado'));
 });
 test('notas de crédito y débito requieren factura original del mismo proveedor',()=>{
- assert.match(docsForm,/Nota de crédito/);
- assert.match(docsForm,/Nota de débito/);
- assert.match(docsForm,/Factura original/);
- assert.match(submit,/La nota de crédito\\/débito debe vincularse/);
- assert.match(submit,/El proveedor debe coincidir con la factura original/);
- assert.match(submit,/adjustsDocument/);
+ assert.ok(docsForm.includes('Nota de crédito'));
+ assert.ok(docsForm.includes('Nota de débito'));
+ assert.ok(docsForm.includes('Factura original'));
+ assert.ok(submit.includes('La nota de crédito/débito debe vincularse'));
+ assert.ok(submit.includes('El proveedor debe coincidir con la factura original'));
+ assert.ok(submit.includes('adjustsDocument'));
 });
 test('el detalle de compra muestra pestañas de documentos, artículos, recepciones e imputaciones',()=>{
  for(const tab of ['Documentación','Artículos','Recepciones','Imputaciones','Historial'])assert.ok(purchaseDetail.includes(tab));
- assert.match(purchaseDetail,/new-receipt/);
+ assert.ok(purchaseDetail.includes('new-receipt'));
 });
 test('cada renglón permite distribuir cantidades entre varios sectores',()=>{
- assert.match(submit,/parts\\[3\\]\\.split\\(","\\)/);
- assert.match(submit,/allocations\\.reduce\\(\\(sum,x\\)=>sum\\+x\\.quantity,0\\)-ordered/);
- assert.match(purchaseDetail,/a\\.allocations/);
+ assert.ok(submit.includes('parts[3].split(",")'));
+ assert.ok(submit.includes('allocations.reduce((sum,x)=>sum+x.quantity,0)-ordered'));
+ assert.ok(purchaseDetail.includes('a.allocations'));
 });
 test('la distribución general de la operación conserva las tres modalidades de imputación',()=>{
- assert.match(purchaseDetail,/detailTab==="Imputaciones"/);
- assert.match(purchaseDetail,/new-imputation/);
- assert.match(html,/Por porcentajes/);
- assert.match(html,/Por importes/);
- assert.match(html,/Por cantidades/);
+ assert.ok(purchaseDetail.includes('detailTab==="Imputaciones"'));
+ assert.ok(purchaseDetail.includes('new-imputation'));
+ for(const mode of ['Por porcentajes','Por importes','Por cantidades'])assert.ok(html.includes(mode));
 });
 test('una operación creada sin renglones puede completarse después con artículos y sectores',()=>{
- assert.match(purchaseDetail,/add-purchase-item/);
- assert.match(purchaseItemForm,/Distribución sectorial/);
- assert.match(submit,/if\\(action==="save-purchase-item"\\)/);
- assert.match(submit,/op\\.items\\.push/);
+ assert.ok(purchaseDetail.includes('add-purchase-item'));
+ assert.ok(purchaseItemForm.includes('Distribución sectorial'));
+ assert.ok(submit.includes('if(action==="save-purchase-item")'));
+ assert.ok(submit.includes('op.items.push'));
 });
 test('el JavaScript completo de la demo conserva sintaxis válida',()=>{
- const scripts=[...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)].map(x=>x[1]).filter(x=>x.trim());
+ const scripts=html.split('<script>').slice(1).map(x=>x.split('</script>')[0]).filter(x=>x.trim());
  assert.ok(scripts.length>0);for(const source of scripts)new vm.Script(source);
 });
