@@ -64,7 +64,7 @@ Dejar resueltos los circuitos funcionales y las reglas de negocio que pueden des
 
 Workflow: GitHub Actions, Node.js 22.
 
-La última ejecución de cierre integral registró 88 pruebas aprobadas y 0 fallidas. Incluye pruebas de reglas puras del núcleo y verificaciones de estructura, navegación, acciones y sintaxis de la demo.
+La última ejecución de cierre integral registró 89 pruebas aprobadas y 0 fallidas. Incluye pruebas de reglas puras del núcleo y verificaciones de estructura, navegación, acciones y sintaxis de la demo.
 
 La validación automatizada no reemplaza la revisión visual y manual en Chrome.
 
