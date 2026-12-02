@@ -81,3 +81,11 @@ test('JavaScript completo de la demo conserva sintaxis válida',()=>{
  const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(x=>x[1]).filter(x=>x.trim());
  assert.ok(scripts.length>0);for(const source of scripts)new vm.Script(source);
 });
+
+test('un gasto provisional incompleto se puede editar sin forzar una aprobacion',()=>{
+ assert.match(serviceSubmit,/existingForEdit\.status!=="Provisional · falta respaldo"/);
+ assert.match(serviceSubmit,/status:noSupport\?"Provisional · falta respaldo":"Pendiente de imputación"/);
+});
+test('los importes impositivos rechazan valores negativos o no numericos',()=>{
+ assert.match(serviceSubmit,/taxValues\.some\(x=>!Number\.isFinite\(x\)\|\|x<0\)/);
+});
