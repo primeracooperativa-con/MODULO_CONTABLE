@@ -1,7 +1,7 @@
 # Bloque D — Cierre funcional integral del Módulo Contable
 
 Fecha: 2026-12-02
-Estado: funcionalidades incorporadas en la rama de desarrollo; 88 pruebas automatizadas aprobadas. Pendiente de validación visual/manual en Chrome y homologación de catálogos oficiales.
+Estado: funcionalidades incorporadas en la rama de desarrollo; 89 pruebas automatizadas aprobadas. Pendiente de validación visual/manual en Chrome y homologación de catálogos oficiales.
 
 ## Alcance implementado
 
@@ -66,7 +66,7 @@ El botón de restablecer ahora normaliza las colecciones nuevas antes de volver 
 
 ## Pruebas automatizadas
 
-El workflow de GitHub Actions ejecutó **88 pruebas aprobadas y 0 fallidas** en Node.js 22.
+El workflow de GitHub Actions ejecutó **89 pruebas aprobadas y 0 fallidas** en Node.js 22.
 
 Cobertura:
 - Revalidación del lector y reglas existentes.
