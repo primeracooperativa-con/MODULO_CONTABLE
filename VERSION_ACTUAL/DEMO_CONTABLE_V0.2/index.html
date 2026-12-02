@@ -352,6 +352,10 @@ function manageFinanceCatalogs(){
  const body='<div class="notice warn">Catálogos provisionales de demostración. No son el plan de cuentas ni los centros de costo oficiales.</div><div class="form-grid">'+field("Nueva categoría de gasto","category","Nombre de categoría")+field("Código de cuenta provisional","accountCode","Ej. DEM-001")+field("Nombre de cuenta provisional","accountName","Nombre")+field("Código de centro de costo","centerCode","Ej. CC-DEM-01")+field("Nombre de centro de costo","centerName","Nombre")+'</div><p class="hint">Se pueden agregar registros. No se eliminan catálogos utilizados por operaciones.</p>';
  modal("Administrar catálogos provisionales",body,"Agregar al catálogo","save-finance-catalog");
 }
+function advanceDate(value,frequency){
+ const d=new Date(value+"T12:00:00");const months={"Mensual":1,"Bimestral":2,"Trimestral":3,"Semestral":6,"Anual":12}[frequency]||1;
+ const day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+months);const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,last));return d.toISOString().slice(0,10);
+}
 function addServiceHistory(x,action,detail){x.history=Array.isArray(x.history)?x.history:[];x.history.unshift({date:new Date().toISOString(),action,detail:detail||""})}
 
 function newImputation(operation,editId){
@@ -508,15 +512,31 @@ function handleSubmit(form){
   data.suppliers.push(supplier);save();closeModal();render();toast("Proveedor provisional creado.");return;
  }
 
+ if(action==="save-service-template"){
+  const name=String(v.name||"").trim(),provider=String(v.provider||"").trim();
+  if(!name||!provider||!v.nextDate||!v.frequency){toast("Completá concepto, proveedor, frecuencia y vencimiento.");return}
+  data.serviceTemplates=Array.isArray(data.serviceTemplates)?data.serviceTemplates:[];
+  const id="RT-"+String(Math.max(0,...data.serviceTemplates.map(x=>Number(String(x.id||"").replace(/\D/g,""))||0))+1).padStart(3,"0");
+  data.serviceTemplates.push({id,name,provider,category:v.category,frequency:v.frequency,nextDate:v.nextDate,amount:v.amount?Number(v.amount):null,sector:v.sector,status:"Activa"});
+  save();closeModal();render();toast("Recurrencia guardada. No se generarán cargos automáticamente.");return;
+ }
+ if(action==="save-finance-catalog"){
+  let changed=false;
+  const category=String(v.category||"").trim(),accountCode=String(v.accountCode||"").trim(),accountName=String(v.accountName||"").trim(),centerCode=String(v.centerCode||"").trim(),centerName=String(v.centerName||"").trim();
+  if(category&&!data.expenseCategories.some(x=>x.toLowerCase()===category.toLowerCase())){data.expenseCategories.push(category);changed=true}
+  if(accountCode||accountName){if(!accountCode||!accountName){toast("Para una cuenta completá código y nombre.");return}if(data.accounts.some(x=>x.code===accountCode)){toast("El código de cuenta ya existe.");return}data.accounts.push({code:accountCode,name:accountName,status:"Provisional"});changed=true}
+  if(centerCode||centerName){if(!centerCode||!centerName){toast("Para un centro completá código y nombre.");return}if(data.costCenters.some(x=>x.code===centerCode)){toast("El código de centro ya existe.");return}data.costCenters.push({code:centerCode,name:centerName,status:"Provisional"});changed=true}
+  if(!changed){toast("No ingresaste nuevos elementos.");return}
+  save();closeModal();render();toast("Catálogo provisional actualizado.");return;
+ }
  if(action==="save-service"){
   const name=String(v.name||"").trim(),provider=String(v.provider||"").trim(),amount=Number(v.amount);
   if(!name||!provider||!v.date||!Number.isFinite(amount)||amount<=0){toast("Completá concepto, proveedor, fecha e importe positivo.");return}
   const docId=String(v.docId||"").split(" · ")[0],doc=docId?data.docs.find(x=>x.id===docId):null;
   if(v.docId&&!doc){toast("No se encontró el comprobante asociado.");return}
   if(doc&&normalizeDocKey(doc.supplier)!==normalizeDocKey(provider)){toast("El proveedor debe coincidir con el comprobante.");return}
-  if(!doc&&!String(v.justification||"").trim()){
+  if(!doc&&!String(v.justification||"").trim()&&!editingServiceId){
    const status="Provisional · falta respaldo";
-   if(action==="save-service"&&editingServiceId){toast("Un registro existente se edita desde su ficha.");return}
    const id="SG-"+String(Math.max(0,...data.services.map(x=>Number(String(x.id||"").replace(/\D/g,""))||0))+1).padStart(3,"0");
    const service={id,name,provider,date:v.date,amount,currency:v.currency,sector:v.sector,category:v.category,status,docId:"",operationId:String(v.operationId||"").split(" · ")[0],justification:"",taxes:{net:Number(v.net||0),vat105:Number(v.vat105||0),vat21:Number(v.vat21||0),vat27:Number(v.vat27||0),perceptions:Number(v.perceptions||0),retentions:Number(v.retentions||0)},history:[]};
    addServiceHistory(service,"Alta provisional","Pendiente de comprobante o justificación de excepción.");data.services.push(service);save();closeModal();render();toast("Servicio guardado como provisional. Requiere respaldo o justificación.");return;
@@ -574,6 +594,24 @@ document.addEventListener("click",function(e){
  if(act==="new-purchase")newPurchase();
  if(act==="new-article")newArticle();
  if(act==="new-supplier")newSupplier();
+ if(act==="new-service-template")newServiceTemplate();
+ if(act==="manage-finance-catalogs")manageFinanceCatalogs();
+ if(act==="service-detail")serviceDetail(a.dataset.id);
+ if(act==="edit-service"){const x=data.services.find(z=>z.id===a.dataset.id);if(x)newService(x.id)}
+ if(act==="new-imputation-service"){const x=data.services.find(z=>z.id===a.dataset.id);if(x)newImputation(null,null,x.id)}
+ if(act==="approve-service"){
+  const x=data.services.find(z=>z.id===a.dataset.id);if(!x)return;
+  if(!x.docId&&!String(x.justification||"").trim()){toast("No se puede aprobar: falta comprobante o justificación.");return}
+  x.status="Pendiente de imputación";addServiceHistory(x,"Revisado por Contabilidad","Documentación o excepción verificada en la demo.");
+  save();closeModal();render();toast("Servicio revisado. Pendiente de imputación.");
+ }
+ if(act==="generate-service"){
+  const t=(data.serviceTemplates||[]).find(z=>z.id===a.dataset.id);if(!t)return;
+  const id="SG-"+String(Math.max(0,...data.services.map(x=>Number(String(x.id||"").replace(/\D/g,""))||0))+1).padStart(3,"0");
+  const x={id,name:t.name,provider:t.provider,date:t.nextDate,amount:Number(t.amount||0),currency:"ARS",sector:t.sector,category:t.category,status:"Provisional · falta respaldo",history:[],taxes:{},templateId:t.id};
+  addServiceHistory(x,"Registro generado desde recurrencia","Debe completarse con comprobante o justificación y ser revisado.");
+  data.services.push(x);t.nextDate=advanceDate(t.nextDate,t.frequency);save();render();toast("Registro periódico generado como provisional.");
+ }
  if(act==="new-service")newService();
  if(act==="new-imputation")newImputation(a.dataset.operation);
  if(act==="edit-imputation")newImputation(null,a.dataset.id);
