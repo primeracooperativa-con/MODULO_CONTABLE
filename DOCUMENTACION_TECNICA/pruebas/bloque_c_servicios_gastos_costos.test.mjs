@@ -21,75 +21,75 @@ const imputationCore=Core.createImputation.toString();
 
 test('servicios admiten proveedor, categoría, sector, comprobante, operación e impuestos',()=>{
  for(const field of ['provider','category','docId','operationId','net','vat105','vat21','vat27','perceptions','retentions'])assert.ok(serviceForm.includes('"'+field+'"'));
- assert.match(serviceForm,/Detalle impositivo/);
+ assert.ok(serviceForm.includes('Detalle impositivo'));
 });
 test('un gasto sin comprobante se conserva provisional y exige justificación o respaldo para aprobar',()=>{
- assert.match(serviceSubmit,/Provisional · falta respaldo/);
- assert.match(serviceSubmit,/existingForEdit/);
- assert.match(serviceDetail,/approve-service/);
- assert.match(html,/No se puede aprobar: falta comprobante o justificación/);
+ assert.ok(serviceSubmit.includes('Provisional · falta respaldo'));
+ assert.ok(serviceSubmit.includes('existingForEdit'));
+ assert.ok(serviceDetail.includes('approve-service'));
+ assert.ok(html.includes('No se puede aprobar: falta comprobante o justificación'));
 });
 test('un comprobante asociado debe pertenecer al mismo proveedor',()=>{
- assert.match(serviceSubmit,/normalizeDocKey\\(doc\\.supplier\\)!==normalizeDocKey\\(provider\\)/);
+ assert.ok(serviceSubmit.includes('normalizeDocKey(doc.supplier)!==normalizeDocKey(provider)'));
 });
 test('edición conserva historial, vínculo documental y desglose impositivo',()=>{
- assert.match(serviceSubmit,/editingServiceId/);
- assert.match(serviceSubmit,/taxes:\\{net:taxValues\\[0\\]/);
- assert.match(serviceDetail,/Historial/);
+ assert.ok(serviceSubmit.includes('editingServiceId'));
+ assert.ok(serviceSubmit.includes('taxes:{net:taxValues[0]'));
+ assert.ok(serviceDetail.includes('Historial'));
 });
 test('recurrencias guardan frecuencia y próximo vencimiento sin generar cargos automáticos',()=>{
- assert.match(recurrenceForm,/frequency/);
- assert.match(recurrenceForm,/nextDate/);
- assert.match(html,/No se generarán cargos automáticamente/);
- assert.match(html,/generate-service/);
+ assert.ok(recurrenceForm.includes('frequency'));
+ assert.ok(recurrenceForm.includes('nextDate'));
+ assert.ok(html.includes('No se generarán cargos automáticamente'));
+ assert.ok(html.includes('generate-service'));
 });
 test('el catálogo provisional permite editar categorías y agregar cuentas y centros',()=>{
- assert.match(catalogForm,/name="categories"/);
- assert.match(catalogSubmit,/data\\.expenseCategories=categories/);
- assert.match(catalogSubmit,/data\\.accounts\\.push/);
- assert.match(catalogSubmit,/data\\.costCenters\\.push/);
- assert.match(catalogSubmit,/No podés quitar categorías que ya están utilizadas/);
+ assert.ok(catalogForm.includes('name="categories"'));
+ assert.ok(catalogSubmit.includes('data.expenseCategories=categories'));
+ assert.ok(catalogSubmit.includes('data.accounts.push'));
+ assert.ok(catalogSubmit.includes('data.costCenters.push'));
+ assert.ok(catalogSubmit.includes('No podés quitar categorías que ya están utilizadas'));
 });
 test('imputaciones admiten varias líneas con sector, cuenta y centro y tres modalidades',()=>{
- assert.match(imputationForm,/name="allocations"/);
+ assert.ok(imputationForm.includes('name="allocations"'));
  for(const mode of ['Por porcentajes','Por importes','Por cantidades'])assert.ok(imputationForm.includes(mode));
- assert.match(imputationSubmit,/Core\\.createImputation/);
- assert.match(imputationCore,/data\\.accounts/);
- assert.match(imputationCore,/data\\.costCenters/);
- assert.match(imputationCore,/mode==="Por porcentajes"\\?100:mode==="Por importes"\\?total:quantityBase/);
+ assert.ok(imputationSubmit.includes('Core.createImputation'));
+ assert.ok(imputationCore.includes('data.accounts'));
+ assert.ok(imputationCore.includes('data.costCenters'));
+ assert.ok(imputationCore.includes('mode==="Por porcentajes"?100:mode==="Por importes"?total:quantityBase'));
 });
 test('imputaciones pueden asociarse a operación o servicio y quedan pendientes de revisión',()=>{
- assert.match(imputationForm,/serviceId/);
- assert.match(imputationCore,/if\\(!operation&&!serviceId\\)/);
- assert.match(imputationCore,/status:"Pendiente de revisión"/);
- assert.match(html,/Core\\.applyImputationDecision/);
+ assert.ok(imputationForm.includes('serviceId'));
+ assert.ok(imputationCore.includes('if(!operation&&!serviceId)'));
+ assert.ok(imputationCore.includes('status:"Pendiente de revisión"'));
+ assert.ok(html.includes('Core.applyImputationDecision'));
 });
 test('costos se calculan desde datos existentes y no contienen cifras ilustrativas fijas',()=>{
- assert.match(costs,/data\\.imputations\\.filter/);
- assert.match(costs,/data\\.services\\.reduce/);
- assert.doesNotMatch(costs,/4200000|2760000|\\+8,4%/);
- assert.match(costs,/No se presenta costo de consumo/);
+ assert.ok(costs.includes('data.imputations.filter'));
+ assert.ok(costs.includes('data.services.reduce'));
+ assert.ok(!costs.includes('4200000')&&!costs.includes('2760000')&&!costs.includes('+8,4%'));
+ assert.ok(costs.includes('No se presenta costo de consumo'));
 });
 test('informes contienen filtros de período, proveedor, categoría, estado y sector',()=>{
  for(const x of ['report-from','report-to','report-status','report-sector','report-provider','report-category'])assert.ok(reports.includes(x));
- assert.match(reports,/Core\\.getReportData/);
- assert.match(Core.getReportData.toString(),/data\\.services/);
- assert.match(Core.getReportData.toString(),/data\\.docs/);
- assert.match(Core.getReportData.toString(),/data\\.imputations/);
+ assert.ok(reports.includes('Core.getReportData'));
+ assert.ok(Core.getReportData.toString().includes('data.services'));
+ assert.ok(Core.getReportData.toString().includes('data.docs'));
+ assert.ok(Core.getReportData.toString().includes('data.imputations'));
 });
 test('exportación incluye servicios y detalle impositivo',()=>{
- assert.match(html,/export-services/);
- assert.match(html,/vat105/);
- assert.match(html,/servicios-gastos-demo\\.csv/);
+ assert.ok(html.includes('export-services'));
+ assert.ok(html.includes('vat105'));
+ assert.ok(html.includes('servicios-gastos-demo.csv'));
 });
 test('un gasto provisional incompleto se puede editar sin forzar una aprobacion',()=>{
- assert.match(serviceSubmit,/existingForEdit\\.status!=="Provisional · falta respaldo"/);
- assert.match(serviceSubmit,/status:noSupport\\?"Provisional · falta respaldo":"Pendiente de imputación"/);
+ assert.ok(serviceSubmit.includes('existingForEdit.status!=="Provisional · falta respaldo"'));
+ assert.ok(serviceSubmit.includes('status:noSupport?"Provisional · falta respaldo":"Pendiente de imputación"'));
 });
 test('los importes impositivos rechazan valores negativos o no numericos',()=>{
- assert.match(serviceSubmit,/taxValues\\.some\\(x=>!Number\\.isFinite\\(x\\)\\|\\|x<0\\)/);
+ assert.ok(serviceSubmit.includes('taxValues.some(x=>!Number.isFinite(x)||x<0)'));
 });
 test('JavaScript completo de la demo conserva sintaxis válida',()=>{
- const scripts=[...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)].map(x=>x[1]).filter(x=>x.trim());
+ const scripts=html.split('<script>').slice(1).map(x=>x.split('</script>')[0]).filter(x=>x.trim());
  assert.ok(scripts.length>0);for(const source of scripts)new vm.Script(source);
 });
