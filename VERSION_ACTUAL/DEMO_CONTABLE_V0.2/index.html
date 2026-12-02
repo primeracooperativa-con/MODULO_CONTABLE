@@ -603,14 +603,15 @@ function handleSubmit(form){
  }
  if(action==="save-imputation"||action==="update-imputation"){
   const operationId=String(v.operation||"").split(" · ")[0],serviceId=String(v.serviceId||"").split(" · ")[0];
-  const allocations=String(v.allocations||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map((line,index)=>{
-   const p=line.split("|").map(x=>x.trim());
-   if(p.length<5)throw new Error("Línea "+(index+1)+": Sector|Cuenta|Centro|Valor|Cantidad.");
-   return {sector:p[0],accountCode:p[1],costCenterCode:p[2],value:p[3],quantity:p[4]};
-  });
-  let result;
-  try{result=Core.createImputation(data,{mode:v.mode,total:v.total,quantity:v.quantity,operationId,serviceId,allocations,existingId:action==="update-imputation"?editingImputationId:""},new Date().toISOString())}
-  catch(error){toast(error.message);return}
+  let allocations=[],result;
+  try{
+   allocations=String(v.allocations||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map((line,index)=>{
+    const p=line.split("|").map(x=>x.trim());
+    if(p.length<5)throw new Error("Línea "+(index+1)+": Sector|Cuenta|Centro|Valor|Cantidad.");
+    return {sector:p[0],accountCode:p[1],costCenterCode:p[2],value:p[3],quantity:p[4]};
+   });
+   result=Core.createImputation(data,{mode:v.mode,total:v.total,quantity:v.quantity,operationId,serviceId,allocations,existingId:action==="update-imputation"?editingImputationId:""},new Date().toISOString());
+  }catch(error){toast(error.message);return}
   if(!result.ok){toast(result.error);return}
   save();closeModal();editingImputationId=null;render();toast(result.updated?"Imputación actualizada y enviada a revisión.":"Imputación guardada como pendiente de revisión.");return;
  }
