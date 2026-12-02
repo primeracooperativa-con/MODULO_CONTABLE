@@ -22,4 +22,4 @@ jobs:
         with:
           node-version: '22'
       - name: Probar reglas de revalidacion
-        run: node --test DOCUMENTACION_TECNICA/pruebas/revalidacion_lectura.test.mjs DOCUMENTACION_TECNICA/pruebas/edicion_imputaciones.test.mjs DOCUMENTACION_TECNICA/pruebas/proveedores_provisionales.test.mjs DOCUMENTACION_TECNICA/pruebas/bloque_a_proveedores_articulos.test.mjs DOCUMENTACION_TECNICA/pruebas/bloque_b_compras_recepciones.test.mjs DOCUMENTACION_TECNICA/pruebas/bloque_c_servicios_gastos_costos.test.mjs
+        run: node --test DOCUMENTACION_TECNICA/pruebas/revalidacion_lectura.test.mjs DOCUMENTACION_TECNICA/pruebas/edicion_imputaciones.test.mjs DOCUMENTACION_TECNICA/pruebas/proveedores_provisionales.test.mjs DOCUMENTACION_TECNICA/pruebas/bloque_a_proveedores_articulos.test.mjs DOCUMENTACION_TECNICA/pruebas/bloque_b_compras_recepciones.test.mjs DOCUMENTACION_TECNICA/pruebas/bloque_c_servicios_gastos_costos.test.mjs DOCUMENTACION_TECNICA/pruebas/bloque_d_cierre_integral.test.mjs
