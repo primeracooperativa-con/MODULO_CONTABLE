@@ -227,3 +227,23 @@ test('el tablero no contiene alertas fijas y deriva sus pendientes del modelo',(
  assert.ok(!home.includes('OP-0043'));
  assert.ok(!home.includes('Distribución por revisar'));
 });
+
+test('cada acceso rápido construido con btn tiene un manejador',()=>{
+ const handler=html.slice(html.indexOf('document.addEventListener("click"'),html.indexOf('document.addEventListener("submit"'));
+ const buttonActions=[...new Set([...html.matchAll(/btn\("[^"]*","([a-z-]+)"/g)].map(x=>x[1]))];
+ const missing=buttonActions.filter(x=>!handler.includes('act==="'+x+'"'));
+ assert.deepEqual(missing,[]);
+});
+test('guardar cambios produce auditoría automática y la auditoría se puede exportar',()=>{
+ const save=html.slice(html.indexOf('function save(){'),html.indexOf('\nfunction money(',html.indexOf('function save(){')));
+ assert.ok(save.includes('Core.buildAuditEvents'));
+ assert.ok(save.includes('data.audit='));
+ assert.ok(html.includes('data-action="export-audit"'));
+ assert.ok(html.includes('function renderAudit()'));
+});
+test('el control de integridad exporta hallazgos sin corregir datos automáticamente',()=>{
+ const integrity=html.slice(html.indexOf('function renderIntegrity()'),html.indexOf('function documentDetail(',html.indexOf('function renderIntegrity()')));
+ assert.ok(integrity.includes('Core.inspectIntegrity(data)'));
+ assert.ok(integrity.includes('data-action="export-integrity"'));
+ assert.ok(integrity.includes('no corrige ni elimina datos automáticamente'));
+});
