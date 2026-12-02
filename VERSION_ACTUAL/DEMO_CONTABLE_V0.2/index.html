@@ -509,8 +509,26 @@ function handleSubmit(form){
  }
 
  if(action==="save-service"){
-  data.services.push({id:"SG-"+String(data.services.length+1).padStart(3,"0"),name:v.name,provider:v.provider,date:v.date,amount:Number(v.amount||0),sector:v.sector,status:v.status});
-  save();closeModal();render();toast("Servicio/gasto agregado en la demo.");return;
+  const name=String(v.name||"").trim(),provider=String(v.provider||"").trim(),amount=Number(v.amount);
+  if(!name||!provider||!v.date||!Number.isFinite(amount)||amount<=0){toast("Completá concepto, proveedor, fecha e importe positivo.");return}
+  const docId=String(v.docId||"").split(" · ")[0],doc=docId?data.docs.find(x=>x.id===docId):null;
+  if(v.docId&&!doc){toast("No se encontró el comprobante asociado.");return}
+  if(doc&&normalizeDocKey(doc.supplier)!==normalizeDocKey(provider)){toast("El proveedor debe coincidir con el comprobante.");return}
+  if(!doc&&!String(v.justification||"").trim()){
+   const status="Provisional · falta respaldo";
+   if(action==="save-service"&&editingServiceId){toast("Un registro existente se edita desde su ficha.");return}
+   const id="SG-"+String(Math.max(0,...data.services.map(x=>Number(String(x.id||"").replace(/\D/g,""))||0))+1).padStart(3,"0");
+   const service={id,name,provider,date:v.date,amount,currency:v.currency,sector:v.sector,category:v.category,status,docId:"",operationId:String(v.operationId||"").split(" · ")[0],justification:"",taxes:{net:Number(v.net||0),vat105:Number(v.vat105||0),vat21:Number(v.vat21||0),vat27:Number(v.vat27||0),perceptions:Number(v.perceptions||0),retentions:Number(v.retentions||0)},history:[]};
+   addServiceHistory(service,"Alta provisional","Pendiente de comprobante o justificación de excepción.");data.services.push(service);save();closeModal();render();toast("Servicio guardado como provisional. Requiere respaldo o justificación.");return;
+  }
+  if(!doc&&!String(v.justification||"").trim()){toast("Vinculá un comprobante o justificá la excepción.");return}
+  const id=editingServiceId||"SG-"+String(Math.max(0,...data.services.map(x=>Number(String(x.id||"").replace(/\D/g,""))||0))+1).padStart(3,"0");
+  const existing=data.services.find(x=>x.id===id);
+  const service=existing||{id,history:[]};
+  Object.assign(service,{name,provider,date:v.date,amount,currency:v.currency,sector:v.sector,category:v.category,docId:doc?.id||"",operationId:String(v.operationId||"").split(" · ")[0],justification:String(v.justification||"").trim(),taxes:{net:Number(v.net||0),vat105:Number(v.vat105||0),vat21:Number(v.vat21||0),vat27:Number(v.vat27||0),perceptions:Number(v.perceptions||0),retentions:Number(v.retentions||0)},status:"Pendiente de imputación"});
+  addServiceHistory(service,existing?"Datos modificados":"Alta con respaldo",doc?"Comprobante "+doc.id:"Excepción justificada.");
+  if(!existing)data.services.push(service);
+  save();closeModal();editingServiceId=null;render();toast("Servicio/gasto guardado. Pendiente de revisión contable.");return;
  }
  if(action==="save-imputation"||action==="update-imputation"){
   const mode=v.mode,total=Number(v.total),qty=Number(v.quantity),vals=[Number(v.v1),Number(v.v2),Number(v.v3)],names=["Empaque","Frigorífico","Administración"];
