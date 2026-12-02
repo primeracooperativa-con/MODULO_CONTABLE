@@ -1,4 +1,4 @@
-name: Pruebas de revalidacion del lector
+name: Validacion integral del Modulo Contable
 on:
   push:
     branches:
@@ -9,7 +9,8 @@ on:
     branches: [main]
     paths:
       - 'VERSION_ACTUAL/DEMO_CONTABLE_V0.2/index.html'
-      - 'DOCUMENTACION_TECNICA/pruebas/revalidacion_lectura.test.mjs'
+      - 'VERSION_ACTUAL/DEMO_CONTABLE_V0.2/core.js'
+      - 'DOCUMENTACION_TECNICA/pruebas/**'
       - '.github/workflows/revalidacion-lectura.yml'
 permissions:
   contents: read
