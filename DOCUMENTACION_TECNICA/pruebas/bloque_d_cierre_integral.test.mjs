@@ -58,7 +58,7 @@ test('control de integridad detecta duplicados y referencias inválidas',()=>{
  const findings=Core.inspectIntegrity(d);
  assert.ok(findings.some(x=>x.severity==='error'&&x.message.includes('Comprobante duplicado')));
  assert.ok(findings.some(x=>x.message.includes('DC-INEXISTENTE')));
- assert.ok(findings.some(x=>x.message.includes('La operación relacionada no existe')));
+ assert.ok(findings.some(x=>x.message.includes('OP-INEXISTENTE')));
  assert.ok(findings.some(x=>x.message.includes('NO-EXISTE')));
 });
 test('una recepción parcial se registra, confirma y acumula hasta completar la cantidad',()=>{
