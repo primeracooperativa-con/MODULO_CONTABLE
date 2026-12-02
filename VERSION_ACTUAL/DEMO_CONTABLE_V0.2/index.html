@@ -368,9 +368,10 @@ function newServiceTemplate(){
  modal("Nueva plantilla de servicio periódico",body,"Guardar recurrencia","save-service-template");
 }
 function manageFinanceCatalogs(){
- const body='<div class="notice warn">Catálogos provisionales de demostración. No son el plan de cuentas ni los centros de costo oficiales.</div><div class="form-grid">'+field("Nueva categoría de gasto","category","Nombre de categoría")+field("Código de cuenta provisional","accountCode","Ej. DEM-001")+field("Nombre de cuenta provisional","accountName","Nombre")+field("Código de centro de costo","centerCode","Ej. CC-DEM-01")+field("Nombre de centro de costo","centerName","Nombre")+'</div><p class="hint">Se pueden agregar registros. No se eliminan catálogos utilizados por operaciones.</p>';
- modal("Administrar catálogos provisionales",body,"Agregar al catálogo","save-finance-catalog");
+ const body='<div class="notice warn">Catálogos provisionales de demostración. No son el plan de cuentas ni los centros de costo oficiales. No se pueden quitar categorías ya utilizadas.</div><div class="field"><label>Categorías de gasto (una por línea)</label><textarea name="categories" rows="7">'+esc(data.expenseCategories.join("\n"))+'</textarea></div><div class="form-grid">'+field("Código de cuenta provisional","accountCode","Ej. DEM-001")+field("Nombre de cuenta provisional","accountName","Nombre")+field("Código de centro de costo","centerCode","Ej. CC-DEM-01")+field("Nombre de centro de costo","centerName","Nombre")+'</div>';
+ modal("Administrar catálogos provisionales",body,"Guardar catálogo","save-finance-catalog");
 }
+
 function advanceDate(value,frequency){
  const d=new Date(value+"T12:00:00");const months={"Mensual":1,"Bimestral":2,"Trimestral":3,"Semestral":6,"Anual":12}[frequency]||1;
  const day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+months);const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,last));return d.toISOString().slice(0,10);
@@ -538,8 +539,12 @@ function handleSubmit(form){
  }
  if(action==="save-finance-catalog"){
   let changed=false;
-  const category=String(v.category||"").trim(),accountCode=String(v.accountCode||"").trim(),accountName=String(v.accountName||"").trim(),centerCode=String(v.centerCode||"").trim(),centerName=String(v.centerName||"").trim();
-  if(category&&!data.expenseCategories.some(x=>x.toLowerCase()===category.toLowerCase())){data.expenseCategories.push(category);changed=true}
+  const categories=String(v.categories||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean),accountCode=String(v.accountCode||"").trim(),accountName=String(v.accountName||"").trim(),centerCode=String(v.centerCode||"").trim(),centerName=String(v.centerName||"").trim();
+  if(!categories.length){toast("Debe quedar al menos una categoría.");return}
+  const used=data.services.map(x=>x.category).filter(Boolean);
+  if(used.some(x=>!categories.includes(x))){toast("No podés quitar categorías que ya están utilizadas por servicios o gastos.");return}
+  if(new Set(categories.map(x=>x.toLowerCase())).size!==categories.length){toast("No repitas categorías.");return}
+  if(JSON.stringify(categories)!==JSON.stringify(data.expenseCategories)){data.expenseCategories=categories;changed=true}
   if(accountCode||accountName){if(!accountCode||!accountName){toast("Para una cuenta completá código y nombre.");return}if(data.accounts.some(x=>x.code===accountCode)){toast("El código de cuenta ya existe.");return}data.accounts.push({code:accountCode,name:accountName,status:"Provisional"});changed=true}
   if(centerCode||centerName){if(!centerCode||!centerName){toast("Para un centro completá código y nombre.");return}if(data.costCenters.some(x=>x.code===centerCode)){toast("El código de centro ya existe.");return}data.costCenters.push({code:centerCode,name:centerName,status:"Provisional"});changed=true}
   if(!changed){toast("No ingresaste nuevos elementos.");return}
@@ -608,6 +613,7 @@ function exportCSV(type){
  if(type==="docs"){rows=[["ID","Tipo","Numero","Fecha","Proveedor","Total","Sector","Estado"],...data.docs.map(d=>[d.id,d.type,d.number,d.date,d.supplier,d.total,d.sector,d.status])];name="comprobantes-demo.csv"}
  if(type==="articles"){rows=[["ID","Codigo","Descripcion","Unidad","Sectores","Estado"],...data.articles.map(a=>[a.id,a.code,a.name,a.unit,a.sectors.join(" / "),a.status])];name="articulos-demo.csv"}
  if(type==="imputations"){rows=[["ID","Operacion","Concepto","Modalidad","Sector","Importe","Participacion","Estado"]];data.imputations.forEach(m=>m.rows.forEach(r=>rows.push([m.id,m.operation,m.concept,m.mode,r.sector,r.amount,r.percent,m.status])));name="imputaciones-demo.csv"}
+ if(type==="services"){rows=[["ID","Concepto","Proveedor","Fecha","Categoria","Sector","Importe","Moneda","Comprobante","Operacion","Estado","Neto","IVA 10.5","IVA 21","IVA 27","Percepciones","Retenciones"]];data.services.forEach(x=>rows.push([x.id,x.name,x.provider,x.date,x.category,x.sector,x.amount,x.currency,x.docId,x.operationId,x.status,x.taxes?.net,x.taxes?.vat105,x.taxes?.vat21,x.taxes?.vat27,x.taxes?.perceptions,x.taxes?.retentions]));name="servicios-gastos-demo.csv"}
  const csv=rows.map(r=>r.map(x=>'"'+String(x==null?"":x).replace(/"/g,'""')+'"').join(";")).join("\r\n");
  const a=document.createElement("a"),url=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);toast("Exportación ficticia descargada.");
 }
@@ -723,6 +729,7 @@ document.addEventListener("click",function(e){
  if(act==="export-docs")exportCSV("docs");
  if(act==="export-articles")exportCSV("articles");
  if(act==="export-imputations")exportCSV("imputations");
+ if(act==="export-services")exportCSV("services");
  if(act==="reset"){if(confirm("¿Restablecer todos los datos ficticios de esta demo? Se borrarán solamente los cambios guardados en este navegador.")){data=clone(seed);save();render();toast("Datos de demostración restablecidos.")}}
 });
 document.addEventListener("submit",function(e){if(e.target.id==="modal-form"){e.preventDefault();handleSubmit(e.target)}});
