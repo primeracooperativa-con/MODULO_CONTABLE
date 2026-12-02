@@ -238,7 +238,8 @@ test('guardar cambios produce auditoría automática y la auditoría se puede ex
  const save=html.slice(html.indexOf('function save(){'),html.indexOf('\nfunction money(',html.indexOf('function save(){')));
  assert.ok(save.includes('Core.buildAuditEvents'));
  assert.ok(save.includes('data.audit='));
- assert.ok(html.includes('data-action="export-audit"'));
+ assert.ok(html.includes('Exportar auditoría'));
+ assert.ok(html.includes('if(act==="export-audit")exportCSV("audit")'));
  assert.ok(html.includes('function renderAudit()'));
 });
 test('el control de integridad exporta hallazgos sin corregir datos automáticamente',()=>{
