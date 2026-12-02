@@ -417,7 +417,8 @@ function newImputation(operation,editId,serviceId){
  if(editId&&!existing){toast("No se encontró la imputación para editar.");return}
  editingImputationId=existing?existing.id:null;
  const modes=["Por porcentajes","Por importes","Por cantidades"];
- const mode=modes.includes(existing?.mode)?existing.mode:"Por porcentajes";
+ const legacyMode=existing?.mode==="Importes"?"Por importes":existing?.mode==="Porcentajes"?"Por porcentajes":existing?.mode;
+ const mode=modes.includes(legacyMode)?legacyMode:"Por porcentajes";
  const selectedOperation=existing?.operation||operation||"";
  const linkedService=serviceId||existing?.serviceId||"";
  const rows=existing?.rows||[];
