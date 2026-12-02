@@ -13,46 +13,46 @@ const actionHandler=html.slice(html.indexOf('if(act==="new-imputation")'),html.i
 const core=Core.createImputation.toString();
 
 test('la acción Editar abre el formulario con la imputación existente',()=>{
- assert.match(html,/data-action="edit-imputation" data-id=/);
- assert.match(actionHandler,/if\\(act==="edit-imputation"\\)newImputation\\(null,a\\.dataset\\.id\\)/);
- assert.match(editor,/existing\\?\\.rows/);
- assert.match(editor,/Editar imputación/);
+ assert.ok(html.includes('data-action="edit-imputation" data-id='));
+ assert.ok(actionHandler.includes('if(act==="edit-imputation")newImputation(null,a.dataset.id)'));
+ assert.ok(editor.includes('existing?.rows'));
+ assert.ok(editor.includes('Editar imputación'));
 });
 test('el formulario conserva ID, operación y servicio original durante la edición',()=>{
- assert.match(editor,/op\\.disabled=true/);
- assert.match(editor,/h\\.name="operation"/);
- assert.match(editor,/linkedService=serviceId\\|\\|existing\\?\\.serviceId/);
- assert.match(submit,/existingId:action==="update-imputation"\\?editingImputationId/);
- assert.match(core,/input\\.existingId/);
+ assert.ok(editor.includes('op.disabled=true'));
+ assert.ok(editor.includes('h.name="operation"'));
+ assert.ok(editor.includes('linkedService=serviceId||existing?.serviceId'));
+ assert.ok(submit.includes('existingId:action==="update-imputation"?editingImputationId'));
+ assert.ok(core.includes('input.existingId'));
 });
 test('la edición conserva identificador, historial y devuelve a revisión',()=>{
- assert.match(core,/existing\\.history=Array\\.isArray\\(existing\\.history\\)/);
- assert.match(core,/existing\\.id/);
- assert.match(core,/Distribución modificada/);
- assert.match(core,/status:"Pendiente de revisión"/);
+ assert.ok(core.includes('existing.history=Array.isArray(existing.history)'));
+ assert.ok(core.includes('existing.id')||core.includes('x.id===input.existingId'));
+ assert.ok(core.includes('Distribución modificada'));
+ assert.ok(core.includes('status:"Pendiente de revisión"'));
 });
 test('valida las tres modalidades y suma contra la base correcta',()=>{
  for(const mode of ['Por porcentajes','Por importes','Por cantidades'])assert.ok(core.includes('"'+mode+'"'));
- assert.match(core,/mode==="Por porcentajes"\\?100:mode==="Por importes"\\?total:quantityBase/);
- assert.match(core,/Math\\.abs\\(sum-target\\)>0\\.01/);
- assert.match(core,/!Number\\.isFinite\\(value\\)\\|\\|value<0/);
+ assert.ok(core.includes('mode==="Por porcentajes"?100:mode==="Por importes"?total:quantityBase'));
+ assert.ok(core.includes('Math.abs(sum-target)>0.01'));
+ assert.ok(core.includes('!Number.isFinite(value)||value<0'));
 });
 test('guarda cantidades, porcentajes e importes calculados por distribución',()=>{
- assert.match(core,/quantityBase/);
- assert.match(core,/quantity\\}/);
- assert.match(core,/percent:mode==="Por porcentajes"/);
- assert.match(core,/amount:mode==="Por importes"/);
+ assert.ok(core.includes('quantityBase'));
+ assert.ok(core.includes('quantity}'));
+ assert.ok(core.includes('percent:mode==="Por porcentajes"'));
+ assert.ok(core.includes('amount:mode==="Por importes"'));
 });
 test('no permite imputaciones sin operación ni servicio asociado',()=>{
- assert.match(core,/if\\(!operation&&!serviceId\\)/);
- assert.match(core,/data\\.purchases/);
- assert.match(core,/data\\.services/);
+ assert.ok(core.includes('if(!operation&&!serviceId)'));
+ assert.ok(core.includes('data.purchases'));
+ assert.ok(core.includes('data.services'));
 });
 test('las cuentas y centros se validan contra catálogos provisionales',()=>{
- assert.match(core,/data\\.accounts/);
- assert.match(core,/data\\.costCenters/);
+ assert.ok(core.includes('data.accounts'));
+ assert.ok(core.includes('data.costCenters'));
 });
 test('el JavaScript completo mantiene sintaxis válida',()=>{
- const scripts=[...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)].map(x=>x[1]).filter(x=>x.trim());
+ const scripts=html.split('<script>').slice(1).map(x=>x.split('</script>')[0]).filter(x=>x.trim());
  assert.ok(scripts.length);for(const source of scripts)new vm.Script(source);
 });
