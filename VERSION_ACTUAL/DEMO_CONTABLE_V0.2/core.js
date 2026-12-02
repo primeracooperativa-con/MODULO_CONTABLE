@@ -215,13 +215,16 @@
   if(!operation&&!serviceId)return {ok:false,error:"Vinculá la imputación a una operación o a un servicio/gasto."};
   if(operation&&!(data.purchases||[]).some(x=>x.id===operation))return {ok:false,error:"La operación seleccionada no existe."};
   if(serviceId&&!(data.services||[]).some(x=>x.id===serviceId))return {ok:false,error:"El servicio/gasto seleccionado no existe."};
-  const rows=(input.allocations||[]).map((r,index)=>{
-   const value=Number(r.value),quantity=Number(r.quantity||0);
-   if(!r.sector||!Number.isFinite(value)||value<0||!Number.isFinite(quantity)||quantity<0)throw new Error("Valores inválidos en la distribución "+(index+1)+".");
-   if(r.accountCode&&!(data.accounts||[]).some(x=>x.code===r.accountCode))throw new Error("La cuenta "+r.accountCode+" no existe en el catálogo provisional.");
-   if(r.costCenterCode&&!(data.costCenters||[]).some(x=>x.code===r.costCenterCode))throw new Error("El centro "+r.costCenterCode+" no existe en el catálogo provisional.");
-   return {sector:r.sector,accountCode:r.accountCode||"",costCenterCode:r.costCenterCode||"",value,quantity};
-  });
+  let rows=[];
+  try{
+   rows=(input.allocations||[]).map((r,index)=>{
+    const value=Number(r.value),quantity=Number(r.quantity||0);
+    if(!r.sector||!Number.isFinite(value)||value<0||!Number.isFinite(quantity)||quantity<0)throw new Error("Valores inválidos en la distribución "+(index+1)+".");
+    if(r.accountCode&&!(data.accounts||[]).some(x=>x.code===r.accountCode))throw new Error("La cuenta "+r.accountCode+" no existe en el catálogo provisional.");
+    if(r.costCenterCode&&!(data.costCenters||[]).some(x=>x.code===r.costCenterCode))throw new Error("El centro "+r.costCenterCode+" no existe en el catálogo provisional.");
+    return {sector:r.sector,accountCode:r.accountCode||"",costCenterCode:r.costCenterCode||"",value,quantity};
+   });
+  }catch(error){return {ok:false,error:error.message}}
   if(!rows.length)return {ok:false,error:"Ingresá al menos una distribución."};
   const sum=rows.reduce((n,x)=>n+x.value,0),target=mode==="Por porcentajes"?100:mode==="Por importes"?total:quantityBase;
   if(target<=0||Math.abs(sum-target)>0.01)return {ok:false,error:"La suma distribuida ("+sum+") no coincide con la base ("+target+")."};
