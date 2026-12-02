@@ -203,3 +203,27 @@ test('restablecer demo normaliza colecciones nuevas y no deja pantallas sin dato
  assert.match(html,/data=Core\.normalizeDemoData\(seed,seed\)/);
  assert.equal(typeof Core.normalizeDemoData,'function');
 });
+
+test('el control detecta discrepancias entre proveedor de compra y proveedor del comprobante',()=>{
+ const d=fixture();
+ d.docs[0].supplier='Proveedor diferente';
+ const findings=Core.inspectIntegrity(d);
+ assert.ok(findings.some(x=>x.message.includes('no coincide con el proveedor de la operación')));
+});
+test('los informes por período excluyen imputaciones sin fecha de origen',()=>{
+ const d=fixture();
+ d.imputations.push({id:'IM-SIN-FECHA',operation:'OP-NO-EXISTE',mode:'Por importes',total:100,rows:[{sector:'Empaque',amount:100,value:100,percent:100}],status:'Pendiente de revisión'});
+ const all=Core.getReportData(d,{});
+ assert.equal(all.imputations.length,1);
+ const ranged=Core.getReportData(d,{from:'2026-12-01',to:'2026-12-31'});
+ assert.equal(ranged.imputations.length,0);
+});
+test('el total de imputaciones del informe respeta el sector seleccionado',()=>{
+ assert.ok(html.includes('totalImputations=imps.reduce((n,m)=>(n+(m.rows||[]).filter(r=>!activeReportFilters.sector||r.sector===activeReportFilters.sector).reduce((sum,r)=>sum+Number(r.amount||0),0)),0)')||html.includes('totalImputations=imps.reduce((n,m)=>n+(m.rows||[]).filter(r=>!activeReportFilters.sector||r.sector===activeReportFilters.sector).reduce((sum,r)=>sum+Number(r.amount||0),0),0)'));
+});
+test('el tablero no contiene alertas fijas y deriva sus pendientes del modelo',()=>{
+ const home=html.slice(html.indexOf('function renderHome(){'),html.indexOf('function renderPurchases(){'));
+ assert.ok(home.includes('Core.deriveDashboard(data'));
+ assert.ok(!home.includes('OP-0043'));
+ assert.ok(!home.includes('Distribución por revisar'));
+});
