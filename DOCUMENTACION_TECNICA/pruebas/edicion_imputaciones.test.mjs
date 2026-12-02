@@ -56,3 +56,8 @@ test('el JavaScript completo mantiene sintaxis válida',()=>{
  const scripts=html.split('<script>').slice(1).map(x=>x.split('</script>')[0]).filter(x=>x.trim());
  assert.ok(scripts.length);for(const source of scripts)new vm.Script(source);
 });
+
+test('la edición conserva modalidades históricas Importes y Porcentajes',()=>{
+ assert.ok(editor.includes('existing?.mode==="Importes"?"Por importes"'));
+ assert.ok(editor.includes('existing?.mode==="Porcentajes"?"Por porcentajes"'));
+});
