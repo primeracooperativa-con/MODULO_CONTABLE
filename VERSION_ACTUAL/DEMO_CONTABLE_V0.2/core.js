@@ -127,6 +127,7 @@
     const original=docMap.get(x.adjustsDocument);
     if(!original)add("error","Comprobante",x.id,"La factura original de la nota no existe.","Revisar el documento relacionado.");
     else if(normalizeText(original.supplier)!==normalizeText(x.supplier))add("error","Comprobante",x.id,"La nota y la factura original tienen proveedores distintos.","Corregir la relación antes de validar.");
+    else if(!(original.adjustments||[]).includes(x.id))add("warning","Comprobante",x.id,"La factura original no conserva el vínculo inverso con esta nota.","Verificar la trazabilidad de la nota de ajuste.");
    }
   });
   (d.purchases||[]).forEach(p=>{
@@ -135,6 +136,7 @@
     const doc=docMap.get(id);
     if(!doc)add("error","Compra",p.id,"Referencia a comprobante inexistente: "+id+".","Revisar los vínculos documentales.");
     else if(doc.operation&&doc.operation!==p.id)add("error","Compra",p.id,"El comprobante "+id+" está vinculado a otra operación.","Resolver el vínculo documental conflictivo.");
+    else if(normalizeText(doc.supplier)!==normalizeText(p.supplier))add("error","Compra",p.id,"El proveedor del comprobante "+id+" no coincide con el proveedor de la operación.","Revisar proveedor y relación documental.");
    });
    (p.receipts||[]).forEach(r=>{
     if(!p.items||!p.items[r.itemIndex])add("error","Recepción",r.id,"La recepción apunta a un artículo inexistente.","Revisar el renglón asociado.");
@@ -149,6 +151,7 @@
     const doc=docMap.get(x.docId);
     if(!doc)add("error","Servicio/gasto",x.id,"El comprobante asociado no existe.","Revisar el vínculo documental.");
     else if(normalizeText(doc.supplier)!==normalizeText(x.provider))add("error","Servicio/gasto",x.id,"El proveedor no coincide con el comprobante asociado.","Corregir proveedor o documento vinculado.");
+    else if(x.operationId&&doc.operation&&x.operationId!==doc.operation)add("error","Servicio/gasto",x.id,"El comprobante y el gasto apuntan a operaciones diferentes.","Revisar los vínculos de compra y gasto.");
    }else if(x.status==="Provisional · falta respaldo"&&!String(x.justification||"").trim())add("warning","Servicio/gasto",x.id,"Registro provisional sin comprobante ni justificación.","Completar respaldo o justificar la excepción antes de aprobar.");
    if(x.operationId&&!purchaseMap.has(x.operationId))add("error","Servicio/gasto",x.id,"La operación relacionada "+x.operationId+" no existe.","Revisar la relación con Compras.");
    if(x.category&&!(d.expenseCategories||[]).includes(x.category))add("warning","Servicio/gasto",x.id,"La categoría no existe en el catálogo actual.","Seleccionar o crear una categoría válida.");
@@ -267,7 +270,8 @@
    const linkedService=(data.services||[]).find(z=>z.id===x.serviceId),linkedPurchase=(data.purchases||[]).find(z=>z.id===x.operation);
    const relatedDate=linkedService?.date||linkedPurchase?.date||x.date||"";
    const relatedProvider=linkedService?.provider||linkedPurchase?.supplier||"";
-   return stateMatch(x)&&(!from||!relatedDate||relatedDate>=from)&&(!to||!relatedDate||relatedDate<=to)&&(!provider||normalizeText(relatedProvider).includes(provider))&&(!category||(!!linkedService&&linkedService.category===category))&&(!sector||x.rows.some(r=>r.sector===sector));
+   const inLinkedRange=(!from&&!to)||(!!relatedDate&&(!from||relatedDate>=from)&&(!to||relatedDate<=to));
+   return stateMatch(x)&&inLinkedRange&&(!provider||normalizeText(relatedProvider).includes(provider))&&(!category||(!!linkedService&&linkedService.category===category))&&(!sector||x.rows.some(r=>r.sector===sector));
   });
   return {services:serviceRows,docs:docRows,imputations:imputationRows};
  }
