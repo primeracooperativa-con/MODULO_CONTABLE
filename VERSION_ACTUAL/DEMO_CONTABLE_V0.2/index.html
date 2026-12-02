@@ -358,24 +358,21 @@ function advanceDate(value,frequency){
 }
 function addServiceHistory(x,action,detail){x.history=Array.isArray(x.history)?x.history:[];x.history.unshift({date:new Date().toISOString(),action,detail:detail||""})}
 
-function newImputation(operation,editId){
+function newImputation(operation,editId,serviceId){
  const existing=editId?data.imputations.find(x=>x.id===editId):null;
  if(editId&&!existing){toast("No se encontró la imputación para editar.");return}
  editingImputationId=existing?existing.id:null;
  const modes=["Por porcentajes","Por importes","Por cantidades"];
- const oldMode=existing?.mode==="Importes"?"Por importes":existing?.mode==="Porcentajes"?"Por porcentajes":existing?.mode;
- const mode=modes.includes(oldMode)?oldMode:"Por porcentajes";
- const names=["Empaque","Frigorífico","Administración"];
- const vals=names.map(name=>{const row=existing?.rows?.find(x=>x.sector===name);return !row?0:mode==="Por porcentajes"?Number(row.percent||0):mode==="Por importes"?Number(row.amount||0):Number(row.quantity??row.value??0)});
- const total=existing?Number(existing.total||0):1000000;
- const qty=existing?Number(existing.quantityBase??existing.rows?.reduce((sum,row)=>sum+Number(row.quantity??row.value??0),0)??0):100;
- const selectedOperation=existing?.operation||operation||"OP-0042";
- const body='<div class="notice info">La edición conserva el identificador y la operación vinculada. Las cuentas y centros de costo oficiales todavía deben homologarse.</div><div class="form-grid">'+selectField("Operación","operation",data.purchases.map(x=>x.id+" · "+x.supplier))+selectField("Modalidad","mode",modes)+field("Importe base (ARS)","total","0",String(total),"number")+field("Cantidad base","quantity","0",String(qty),"number")+'</div><div class="hint">Porcentajes: suma 100. Importes: suma igual al importe base. Cantidades: suma igual a la cantidad base.</div><div class="form-grid" style="margin-top:12px">'+field("Empaque","v1","0",String(vals[0]),"number")+field("Frigorífico","v2","0",String(vals[1]),"number")+field("Administración","v3","0",String(vals[2]),"number")+'</div>';
+ const mode=modes.includes(existing?.mode)?existing.mode:"Por porcentajes";
+ const selectedOperation=existing?.operation||operation||"";
+ const linkedService=serviceId||existing?.serviceId||"";
+ const rows=existing?.rows||[];
+ const allocationText=rows.map(r=>[r.sector||"",r.accountCode||"",r.costCenterCode||"",mode==="Por porcentajes"?r.percent:mode==="Por importes"?r.amount:r.value,r.quantity||0].join("|")).join("\n");
+ const body='<div class="notice info">Distribuí entre sectores, cuentas y centros de costo. Los catálogos DEMO son provisionales, no oficiales.</div><div class="form-grid">'+selectField("Operación","operation",[""].concat(data.purchases.map(x=>x.id+" · "+x.supplier)))+selectField("Servicio / gasto","serviceId",[""].concat(data.services.map(x=>x.id+" · "+x.name)))+selectField("Modalidad","mode",modes)+field("Importe base (ARS)","total","0",String(existing?.total||0),"number")+field("Cantidad base","quantity","0",String(existing?.quantityBase||0),"number")+'</div><div class="hint">Una línea por distribución: Sector|Cuenta|Centro|Valor|Cantidad. Ejemplo: Empaque|DEM-001|CC-DEM-01|60|0. Dejá cuenta o centro vacío si no corresponde.</div><div class="field"><label>Distribuciones</label><textarea name="allocations" rows="6" placeholder="Empaque|DEM-001|CC-DEM-01|100|0">'+esc(allocationText)+'</textarea></div>';
  modal(existing?"Editar imputación "+existing.id:"Nueva imputación",body,existing?"Guardar cambios":"Validar y guardar",existing?"update-imputation":"save-imputation");
- const sel=document.querySelector('[name="operation"]');if(sel){const idx=data.purchases.findIndex(x=>x.id===selectedOperation);if(idx>=0)sel.selectedIndex=idx}
- const modeSelect=document.querySelector('[name="mode"]');if(modeSelect)modeSelect.value=mode;
- const operationSelect=document.querySelector('[name="operation"]');
- if(existing&&operationSelect){operationSelect.disabled=true;const hidden=document.createElement("input");hidden.type="hidden";hidden.name="operation";hidden.value=selectedOperation+" · "+(data.purchases.find(x=>x.id===selectedOperation)?.supplier||"");operationSelect.parentNode.appendChild(hidden)}
+ const op=document.querySelector('[name="operation"]');if(op){const idx=data.purchases.findIndex(x=>x.id===selectedOperation);if(idx>=0)op.selectedIndex=idx;if(existing){op.disabled=true;const h=document.createElement("input");h.type="hidden";h.name="operation";h.value=selectedOperation+" · "+(data.purchases.find(x=>x.id===selectedOperation)?.supplier||"");op.parentNode.appendChild(h)}}
+ const svc=document.querySelector('[name="serviceId"]');if(svc)svc.value=linkedService;
+ const m=document.querySelector('[name="mode"]');if(m)m.value=mode;
 }
 function supplierDetail(id){
  const s=data.suppliers.find(x=>x.id===id);if(!s)return;
